@@ -1,0 +1,8 @@
+{
+  "name": " IAIO",
+  "description": "IAIO AI – Indian AI Organisation: Bilingual Hindi and English educational AI chatbot for Class 1 to Class 12 and UP Board students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
