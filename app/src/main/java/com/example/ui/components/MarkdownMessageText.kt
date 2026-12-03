@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,23 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JetBrainsMonoFontFamily
-
-private sealed interface MarkdownBlock {
-    data class Heading(val level: Int, val text: String) : MarkdownBlock
-    data class BulletItem(val marker: String, val text: String) : MarkdownBlock
-    data class Paragraph(val text: String) : MarkdownBlock
-    data class CodeBlock(val language: String, val code: String) : MarkdownBlock
-}
+import com.example.ui.theme.NexonCyanBlue
 
 @Composable
 fun MarkdownMessageText(
@@ -43,14 +30,17 @@ fun MarkdownMessageText(
     isStreaming: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val displayText = if (isStreaming) "$markdown ▍" else markdown
-    val blocks = remember(displayText) { parseMarkdownBlocks(displayText) }
+    val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
     val inlineCodeBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val mathAccent = NexonCyanBlue
 
     SelectionContainer(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            blocks.forEach { block ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            blocks.forEachIndexed { blockIndex, block ->
+                val isLastBlock = blockIndex == blocks.lastIndex
+                val cursorSuffix = if (isStreaming && isLastBlock) " ▍" else ""
+
                 when (block) {
                     is MarkdownBlock.Heading -> {
                         val style = when (block.level) {
@@ -59,10 +49,12 @@ fun MarkdownMessageText(
                             else -> MaterialTheme.typography.titleSmall
                         }
                         Text(
-                            text = parseInlineMarkdown(
-                                text = block.text,
+                            text = parseInlineMarkdownWithMath(
+                                text = block.text + cursorSuffix,
                                 codeBg = inlineCodeBg,
-                                accentColor = primaryAccent
+                                accentColor = primaryAccent,
+                                mathColor = mathAccent,
+                                codeFontFamily = JetBrainsMonoFontFamily
                             ),
                             style = style.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -84,17 +76,44 @@ fun MarkdownMessageText(
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = parseInlineMarkdown(
-                                    text = block.text,
-                                    codeBg = inlineCodeBg,
-                                    accentColor = primaryAccent
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                block.parts.forEachIndexed { partIndex, part ->
+                                    val partCursor = if (
+                                        isStreaming && isLastBlock && partIndex == block.parts.lastIndex &&
+                                        part is BulletContentPart.Text
+                                    ) {
+                                        " ▍"
+                                    } else {
+                                        ""
+                                    }
+                                    when (part) {
+                                        is BulletContentPart.Text -> {
+                                            Text(
+                                                text = parseInlineMarkdownWithMath(
+                                                    text = part.text + partCursor,
+                                                    codeBg = inlineCodeBg,
+                                                    accentColor = primaryAccent,
+                                                    mathColor = mathAccent,
+                                                    codeFontFamily = JetBrainsMonoFontFamily
+                                                ),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        is BulletContentPart.Math -> {
+                                            KatexEquationView(latex = part.latex)
+                                        }
+                                    }
+                                }
+                            }
                         }
+                    }
+
+                    is MarkdownBlock.MathBlock -> {
+                        KatexEquationView(latex = block.latex)
                     }
 
                     is MarkdownBlock.CodeBlock -> {
@@ -134,10 +153,12 @@ fun MarkdownMessageText(
 
                     is MarkdownBlock.Paragraph -> {
                         Text(
-                            text = parseInlineMarkdown(
-                                text = block.text,
+                            text = parseInlineMarkdownWithMath(
+                                text = block.text + cursorSuffix,
                                 codeBg = inlineCodeBg,
-                                accentColor = primaryAccent
+                                accentColor = primaryAccent,
+                                mathColor = mathAccent,
+                                codeFontFamily = JetBrainsMonoFontFamily
                             ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface
@@ -145,145 +166,13 @@ fun MarkdownMessageText(
                     }
                 }
             }
-        }
-    }
-}
 
-private fun parseMarkdownBlocks(input: String): List<MarkdownBlock> {
-    val lines = input.lines()
-    val blocks = mutableListOf<MarkdownBlock>()
-    val paragraphBuffer = mutableListOf<String>()
-    var inCodeBlock = false
-    var codeLang = ""
-    val codeBuffer = mutableListOf<String>()
-
-    fun flushParagraph() {
-        if (paragraphBuffer.isNotEmpty()) {
-            blocks.add(MarkdownBlock.Paragraph(paragraphBuffer.joinToString("\n")))
-            paragraphBuffer.clear()
-        }
-    }
-
-    for (line in lines) {
-        val trimmed = line.trim()
-        if (trimmed.startsWith("```")) {
-            if (!inCodeBlock) {
-                flushParagraph()
-                inCodeBlock = true
-                codeLang = trimmed.removePrefix("```").trim()
-                codeBuffer.clear()
-            } else {
-                blocks.add(MarkdownBlock.CodeBlock(codeLang, codeBuffer.joinToString("\n")))
-                inCodeBlock = false
-                codeLang = ""
-                codeBuffer.clear()
-            }
-            continue
-        }
-
-        if (inCodeBlock) {
-            codeBuffer.add(line)
-            continue
-        }
-
-        if (trimmed.isEmpty()) {
-            flushParagraph()
-            continue
-        }
-
-        when {
-            trimmed.startsWith("### ") -> {
-                flushParagraph()
-                blocks.add(MarkdownBlock.Heading(3, trimmed.removePrefix("### ").trim()))
-            }
-            trimmed.startsWith("## ") -> {
-                flushParagraph()
-                blocks.add(MarkdownBlock.Heading(2, trimmed.removePrefix("## ").trim()))
-            }
-            trimmed.startsWith("# ") -> {
-                flushParagraph()
-                blocks.add(MarkdownBlock.Heading(1, trimmed.removePrefix("# ").trim()))
-            }
-            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                flushParagraph()
-                blocks.add(MarkdownBlock.BulletItem("•", trimmed.drop(2).trim()))
-            }
-            trimmed.matches(Regex("^\\d+\\.\\s+.*")) -> {
-                flushParagraph()
-                val dotIndex = trimmed.indexOf('.')
-                val marker = trimmed.substring(0, dotIndex + 1)
-                val body = trimmed.substring(dotIndex + 1).trim()
-                blocks.add(MarkdownBlock.BulletItem(marker, body))
-            }
-            else -> {
-                paragraphBuffer.add(line)
-            }
-        }
-    }
-
-    if (inCodeBlock && codeBuffer.isNotEmpty()) {
-        blocks.add(MarkdownBlock.CodeBlock(codeLang, codeBuffer.joinToString("\n")))
-    }
-    flushParagraph()
-    return blocks
-}
-
-private fun parseInlineMarkdown(
-    text: String,
-    codeBg: Color,
-    accentColor: Color
-): AnnotatedString {
-    return buildAnnotatedString {
-        var i = 0
-        while (i < text.length) {
-            when {
-                text.startsWith("**", i) -> {
-                    val end = text.indexOf("**", i + 2)
-                    if (end != -1) {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append(text.substring(i + 2, end))
-                        }
-                        i = end + 2
-                    } else {
-                        append("**")
-                        i += 2
-                    }
-                }
-                text[i] == '`' -> {
-                    val end = text.indexOf('`', i + 1)
-                    if (end != -1) {
-                        withStyle(
-                            SpanStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 13.5.sp,
-                                background = codeBg,
-                                color = accentColor
-                            )
-                        ) {
-                            append(" ${text.substring(i + 1, end)} ")
-                        }
-                        i = end + 1
-                    } else {
-                        append('`')
-                        i++
-                    }
-                }
-                text[i] == '*' && (i + 1 < text.length && text[i + 1] != ' ') -> {
-                    val end = text.indexOf('*', i + 1)
-                    if (end != -1) {
-                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                            append(text.substring(i + 1, end))
-                        }
-                        i = end + 1
-                    } else {
-                        append('*')
-                        i++
-                    }
-                }
-                else -> {
-                    append(text[i])
-                    i++
-                }
+            if (isStreaming && (blocks.isEmpty() || blocks.last() is MarkdownBlock.MathBlock || blocks.last() is MarkdownBlock.CodeBlock)) {
+                Text(
+                    text = "▍",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = mathAccent
+                )
             }
         }
     }

@@ -5,8 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,10 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -29,47 +25,33 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.AshokaNavy
-import com.example.ui.theme.IndiaGreenBrand
-import com.example.ui.theme.SaffronBrand
+import com.example.ui.theme.NexonBlackBg
+import com.example.ui.theme.NexonBlackSurface
+import com.example.ui.theme.NexonCyanBlue
+import com.example.ui.theme.NexonDeepBlue
+import com.example.ui.theme.NexonElectricBlue
 
 @Composable
 fun TricolourAccentStrip(
     modifier: Modifier = Modifier,
-    height: Dp = 3.5.dp
+    height: Dp = 2.5.dp
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(SaffronBrand)
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(height.coerceAtLeast(3.dp))
-                    .clip(CircleShape)
-                    .background(AshokaNavy)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        NexonDeepBlue.copy(alpha = 0.2f),
+                        NexonElectricBlue,
+                        NexonCyanBlue,
+                        NexonElectricBlue,
+                        NexonDeepBlue.copy(alpha = 0.2f)
+                    )
+                )
             )
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(IndiaGreenBrand)
-        )
-    }
+    )
 }
 
 @Composable
@@ -81,73 +63,53 @@ fun TirangaVerticalAccent(
         modifier = modifier
             .width(width)
             .clip(RoundedCornerShape(width))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(SaffronBrand)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color(0xFFEAF0FF))
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(IndiaGreenBrand)
-        )
-    }
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        NexonCyanBlue,
+                        NexonElectricBlue,
+                        NexonDeepBlue
+                    )
+                )
+            )
+    ) {}
 }
 
 @Composable
-fun tirangaHeaderBrush(isDark: Boolean): Brush {
-    return if (isDark) {
-        Brush.horizontalGradient(
-            colors = listOf(
-                SaffronBrand.copy(alpha = 0.16f),
-                MaterialTheme.colorScheme.surface,
-                IndiaGreenBrand.copy(alpha = 0.16f)
-            )
+fun tirangaHeaderBrush(isDark: Boolean = true): Brush {
+    return Brush.verticalGradient(
+        colors = listOf(
+            NexonBlackBg,
+            NexonBlackSurface,
+            NexonDeepBlue.copy(alpha = 0.24f)
         )
-    } else {
-        Brush.horizontalGradient(
-            colors = listOf(
-                SaffronBrand.copy(alpha = 0.12f),
-                Color.White,
-                IndiaGreenBrand.copy(alpha = 0.12f)
-            )
-        )
-    }
+    )
 }
 
 @Composable
 fun IaioChakraAvatar(
     modifier: Modifier = Modifier,
-    size: Dp = 34.dp
+    size: Dp = 36.dp
 ) {
     val ringBrush = Brush.sweepGradient(
         colors = listOf(
-            SaffronBrand,
-            Color.White,
-            IndiaGreenBrand,
-            AshokaNavy,
-            SaffronBrand
+            NexonCyanBlue,
+            NexonElectricBlue,
+            NexonDeepBlue,
+            NexonElectricBlue,
+            NexonCyanBlue
         )
     )
 
     Surface(
         shape = CircleShape,
-        color = Color.White,
+        color = Color(0xFF01040D),
         border = BorderStroke(1.5.dp, ringBrush),
-        shadowElevation = 1.dp,
+        shadowElevation = 2.dp,
         modifier = modifier.size(size)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.ic_iaio_tiranga_fg),
+            painter = painterResource(id = R.drawable.ic_nexon_logo),
             contentDescription = stringResource(R.string.cd_iaio_logo),
             contentScale = ContentScale.Crop,
             modifier = Modifier

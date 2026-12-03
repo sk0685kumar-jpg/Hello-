@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Indian AI Organisation</string>
-    <string name="app_short_name">IAIO</string>
-    <string name="brand_full_name">Indian AI Organisation (IAIO)</string>
-    <string name="brand_tagline">Class 1–12 &amp; UP Board • Bilingual Assistant</string>
+    <string name="app_name">Nexon Ai</string>
+    <string name="app_short_name">Nexon Ai</string>
+    <string name="brand_full_name">Nexon Ai</string>
+    <string name="brand_tagline">Smarter • Faster • Better</string>
     <string name="cd_open_drawer">Open chat history drawer</string>
     <string name="cd_new_chat">Start a new chat</string>
     <string name="cd_send_message">Send message</string>
@@ -11,6 +11,6 @@
     <string name="cd_share_response">Share response</string>
     <string name="cd_regenerate_response">Regenerate response</string>
     <string name="cd_delete_chat">Delete chat</string>
-    <string name="cd_welcome_banner">Indian AI Organisation educational illustration</string>
-    <string name="cd_iaio_logo">Indian AI Organisation logo</string>
+    <string name="cd_welcome_banner">NEXON AI robot assistant</string>
+    <string name="cd_iaio_logo">NEXON AI logo</string>
 </resources>

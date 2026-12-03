@@ -4,50 +4,91 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
-import com.example.BuildConfig
 import com.example.data.local.ChatMessageEntity
 import com.example.data.model.AppIdentity
 import com.example.data.model.EducationBoard
 import com.example.data.model.StudentProfile
 import com.example.data.model.StudyLanguage
 import com.example.data.preferences.StudentPreferencesRepository
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.Content
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.util.concurrent.TimeUnit
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 
-private const val TAG = "IaioAiRepository"
-private const val GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-private const val PLACEHOLDER_KEY = "YOUR_GEMINI_API_KEY"
+private const val TAG = "NexonAiRepository"
+private const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
+private const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val MAX_HISTORY_MESSAGES = 24
+private val CUSTOM_KEY_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite")
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
 
 class AiNetworkUnavailableException(message: String) : Exception(message)
-class AiMissingApiKeyException(message: String) : Exception(message)
-class AiApiException(val statusCode: Int, message: String) : Exception(message)
+
+class CustomApiKeyException(message: String) : Exception(message)
 
 class IaioAiRepository(
     private val appContext: Context,
     private val preferencesRepository: StudentPreferencesRepository
 ) {
 
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(65, TimeUnit.SECONDS)
-            .build()
+    private fun buildModel(
+        modelName: String,
+        level: ThinkingLevel,
+        systemInstructionText: String
+    ): GenerativeModel {
+        return Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                temperature = 0.65f
+                topP = 0.95f
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            },
+            systemInstruction = content {
+                text(systemInstructionText)
+            }
+        )
     }
 
     fun streamChatReply(
@@ -55,211 +96,196 @@ class IaioAiRepository(
         historyMessages: List<ChatMessageEntity>,
         userPrompt: String
     ): Flow<String> = flow {
-        val userSavedKey = preferencesRepository.customApiKey.first().trim()
-        val buildConfigKey = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
-        val apiKey = when {
-            userSavedKey.isNotEmpty() -> userSavedKey
-            buildConfigKey.isNotEmpty() && !buildConfigKey.equals(PLACEHOLDER_KEY, ignoreCase = true) -> buildConfigKey
-            else -> ""
-        }
-
-        if (apiKey.isEmpty()) {
-            throw AiMissingApiKeyException(
-                "Gemini API key not added yet. Tap 'Set API Key' to paste your key. / Gemini API कुंजी सेट नहीं है। कृपया 'Set API Key' पर टैप करके अपनी कुंजी जोड़ें।"
-            )
-        }
-
         if (!isNetworkAvailable()) {
             throw AiNetworkUnavailableException(
                 "No internet connection. Please enable Wi-Fi or mobile data and tap Retry. / इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया इंटरनेट चालू करें और पुनः प्रयास करें।"
             )
         }
 
-        val requestJson = buildGenerateContentPayload(
-            systemInstruction = buildEducationalSystemInstruction(profile),
+        val systemInstructionText = buildEducationalSystemInstruction(profile)
+        val filteredHistory = historyMessages
+            .filter { !it.isError && it.content.isNotBlank() }
+            .takeLast(MAX_HISTORY_MESSAGES)
+
+        val customApiKey = preferencesRepository.customApiKey.first().trim()
+        if (customApiKey.isNotEmpty()) {
+            streamWithCustomGeminiKey(
+                apiKey = customApiKey,
+                systemInstructionText = systemInstructionText,
+                historyMessages = filteredHistory,
+                userPrompt = userPrompt,
+                collector = this
+            )
+            return@flow
+        }
+
+        // Default built-in Firebase AI Logic (no user API key needed)
+        val chatHistory: List<Content> = filteredHistory.map { msg ->
+            val role = if (msg.role == "model") "model" else "user"
+            content(role = role) {
+                text(msg.content)
+            }
+        }
+
+        val primaryModel = buildModel(
+            modelName = PRIMARY_MODEL_NAME,
+            level = ThinkingLevel.LOW,
+            systemInstructionText = systemInstructionText
+        )
+
+        var emittedAnyText = false
+
+        try {
+            withTimeout(PRIMARY_TIMEOUT_MS) {
+                val chat = primaryModel.startChat(history = chatHistory)
+                chat.sendMessageStream(userPrompt).collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) {
+                        emittedAnyText = true
+                        emit(delta)
+                    }
+                }
+            }
+            if (emittedAnyText) return@flow
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            if (emittedAnyText) throw e
+            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (emittedAnyText || !isTransientAiFailure(e)) {
+                Log.e(TAG, "Primary model failed with non-transient error", e)
+                throw e
+            }
+            Log.w(TAG, "Primary model hit transient failure; falling back to $FALLBACK_MODEL_NAME", e)
+        }
+
+        // Failover attempt with gemini-3.5-flash-lite (ThinkingLevel.MINIMAL)
+        val fallbackModel = buildModel(
+            modelName = FALLBACK_MODEL_NAME,
+            level = ThinkingLevel.MINIMAL,
+            systemInstructionText = systemInstructionText
+        )
+
+        withTimeout(FALLBACK_TIMEOUT_MS) {
+            val fallbackChat = fallbackModel.startChat(history = chatHistory)
+            fallbackChat.sendMessageStream(userPrompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    emittedAnyText = true
+                    emit(delta)
+                }
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun streamWithCustomGeminiKey(
+        apiKey: String,
+        systemInstructionText: String,
+        historyMessages: List<ChatMessageEntity>,
+        userPrompt: String,
+        collector: FlowCollector<String>
+    ) {
+        val requestBody = buildRestRequestJson(
+            systemInstructionText = systemInstructionText,
             historyMessages = historyMessages,
             userPrompt = userPrompt
         )
 
         var lastError: Exception? = null
-        var emittedAnyText = false
-
-        for (modelName in MODEL_PRIORITY_LIST) {
+        for (modelName in CUSTOM_KEY_MODELS) {
             currentCoroutineContext().ensureActive()
+            var emittedFromModel = false
+            var conn: HttpURLConnection? = null
             try {
-                var modelEmitted = false
-                streamFromGeminiRest(
-                    apiKey = apiKey,
-                    modelName = modelName,
-                    payload = requestJson
-                ) { chunkText ->
-                    if (chunkText.isNotEmpty()) {
-                        modelEmitted = true
-                        emittedAnyText = true
-                        emit(chunkText)
-                    }
-                }
-
-                if (modelEmitted) {
-                    return@flow
-                }
-
-                // If SSE stream ended cleanly with zero text chunks, attempt unary fallback on same model
-                val unaryText = callUnaryGeminiRest(
-                    apiKey = apiKey,
-                    modelName = modelName,
-                    payload = requestJson
+                val endpoint = URL(
+                    "https://generativelanguage.googleapis.com/v1beta/models/$modelName:streamGenerateContent?alt=sse"
                 )
-                if (unaryText.isNotBlank()) {
-                    emittedAnyText = true
-                    emit(unaryText)
-                    return@flow
+                conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20_000
+                    readTimeout = 45_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("Accept", "text/event-stream")
+                    setRequestProperty("x-goog-api-key", apiKey)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: AiApiException) {
-                Log.e(TAG, "Gemini REST API error for $modelName (${e.statusCode}): ${e.message}")
-                lastError = e
-                // Invalid key or forbidden should fail immediately instead of retrying models
-                val isKeyError = e.statusCode == 401 ||
-                    e.statusCode == 403 ||
-                    (e.statusCode == 400 && (
-                        e.message.orEmpty().contains("API key", ignoreCase = true) ||
-                            e.message.orEmpty().contains("API_KEY_INVALID", ignoreCase = true)
-                        ))
-                if (isKeyError) {
-                    throw e
+
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                    writer.write(requestBody)
+                    writer.flush()
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Model $modelName failed", e)
-                lastError = e
-            }
-        }
 
-        if (!emittedAnyText) {
-            throw lastError ?: IOException("Unable to receive a response from Gemini AI.")
-        }
-    }.flowOn(Dispatchers.IO)
-
-    private suspend fun streamFromGeminiRest(
-        apiKey: String,
-        modelName: String,
-        payload: String,
-        onChunk: suspend (String) -> Unit
-    ) {
-        val url = "$GEMINI_API_BASE/$modelName:streamGenerateContent?alt=sse"
-        val request = Request.Builder()
-            .url(url)
-            .addHeader("Content-Type", "application/json")
-            .addHeader("x-goog-api-key", apiKey)
-            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-        val call = httpClient.newCall(request)
-        try {
-            call.execute().use { response ->
-                if (!response.isSuccessful) {
-                    val errorBody = response.body?.string().orEmpty()
-                    throw AiApiException(
-                        statusCode = response.code,
-                        message = extractApiErrorMessage(errorBody, response.code)
+                val statusCode = conn.responseCode
+                if (statusCode in 200..299) {
+                    BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                        var line: String?
+                        while (reader.readLine().also { line = it } != null) {
+                            currentCoroutineContext().ensureActive()
+                            val trimmed = line?.trim().orEmpty()
+                            if (!trimmed.startsWith("data:")) continue
+                            val jsonPayload = trimmed.removePrefix("data:").trim()
+                            if (jsonPayload.isEmpty() || jsonPayload == "[DONE]") continue
+                            val chunkText = extractTextFromSseJson(jsonPayload)
+                            if (chunkText.isNotEmpty()) {
+                                emittedFromModel = true
+                                collector.emit(chunkText)
+                            }
+                        }
+                    }
+                    if (emittedFromModel) return
+                } else {
+                    val errorBody = runCatching {
+                        conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    }.getOrNull().orEmpty()
+                    val apiMessage = extractApiErrorMessage(errorBody)
+                    if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
+                        throw CustomApiKeyException(
+                            "Custom Gemini API key error ($statusCode): ${apiMessage.ifBlank { "Invalid or unauthorized API key" }}. Tap the Key icon to check it or switch back to Built-in AI."
+                        )
+                    }
+                    lastError = CustomApiKeyException(
+                        "Custom Gemini API error ($statusCode): ${apiMessage.ifBlank { "Temporary service issue" }}"
                     )
                 }
-
-                val source = response.body?.source() ?: return
-                val dataBuffer = StringBuilder()
-
-                while (!source.exhausted()) {
-                    currentCoroutineContext().ensureActive()
-                    val line = source.readUtf8Line() ?: break
-                    when {
-                        line.startsWith("data:") -> {
-                            val dataPart = line.removePrefix("data:").trim()
-                            if (dataPart.isNotEmpty() && dataPart != "[DONE]") {
-                                if (dataBuffer.isNotEmpty()) dataBuffer.append('\n')
-                                dataBuffer.append(dataPart)
-                            }
-                        }
-                        line.isBlank() -> {
-                            if (dataBuffer.isNotEmpty()) {
-                                val chunkText = extractCandidateText(dataBuffer.toString())
-                                dataBuffer.clear()
-                                if (chunkText.isNotEmpty()) {
-                                    onChunk(chunkText)
-                                }
-                            }
-                        }
-                    }
+            } catch (e: CustomApiKeyException) {
+                if (emittedFromModel || e.message?.contains("(401)") == true || e.message?.contains("(403)") == true || e.message?.contains("(400)") == true) {
+                    throw e
                 }
-
-                if (dataBuffer.isNotEmpty()) {
-                    val chunkText = extractCandidateText(dataBuffer.toString())
-                    if (chunkText.isNotEmpty()) {
-                        onChunk(chunkText)
-                    }
-                }
+                lastError = e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (emittedFromModel) throw e
+                lastError = e
+            } finally {
+                conn?.disconnect()
             }
-        } catch (e: CancellationException) {
-            call.cancel()
-            throw e
         }
+
+        if (lastError != null) throw lastError
     }
 
-    private fun callUnaryGeminiRest(
-        apiKey: String,
-        modelName: String,
-        payload: String
-    ): String {
-        val url = "$GEMINI_API_BASE/$modelName:generateContent"
-        val request = Request.Builder()
-            .url(url)
-            .addHeader("Content-Type", "application/json")
-            .addHeader("x-goog-api-key", apiKey)
-            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-        httpClient.newCall(request).execute().use { response ->
-            val rawBody = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw AiApiException(
-                    statusCode = response.code,
-                    message = extractApiErrorMessage(rawBody, response.code)
-                )
-            }
-            return extractCandidateText(rawBody)
-        }
-    }
-
-    private fun buildGenerateContentPayload(
-        systemInstruction: String,
+    private fun buildRestRequestJson(
+        systemInstructionText: String,
         historyMessages: List<ChatMessageEntity>,
         userPrompt: String
     ): String {
         val contentsArray = JSONArray()
-
-        historyMessages
-            .filter { !it.isError && it.content.isNotBlank() }
-            .takeLast(MAX_HISTORY_MESSAGES)
-            .forEach { msg ->
-                val role = if (msg.role == "model") "model" else "user"
-                contentsArray.put(
-                    JSONObject().apply {
-                        put("role", role)
-                        put(
-                            "parts",
-                            JSONArray().put(JSONObject().put("text", msg.content))
-                        )
-                    }
-                )
-            }
-
+        for (msg in historyMessages) {
+            val role = if (msg.role == "model") "model" else "user"
+            contentsArray.put(
+                JSONObject().apply {
+                    put("role", role)
+                    put("parts", JSONArray().put(JSONObject().put("text", msg.content)))
+                }
+            )
+        }
         contentsArray.put(
             JSONObject().apply {
                 put("role", "user")
-                put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", userPrompt))
-                )
+                put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
             }
         )
 
@@ -268,7 +294,7 @@ class IaioAiRepository(
                 "systemInstruction",
                 JSONObject().put(
                     "parts",
-                    JSONArray().put(JSONObject().put("text", systemInstruction))
+                    JSONArray().put(JSONObject().put("text", systemInstructionText))
                 )
             )
             put("contents", contentsArray)
@@ -280,41 +306,45 @@ class IaioAiRepository(
                 }
             )
         }
-
         return root.toString()
     }
 
-    private fun extractCandidateText(jsonString: String): String {
-        return try {
-            val root = JSONObject(jsonString)
-            val candidates = root.optJSONArray("candidates") ?: return ""
-            if (candidates.length() == 0) return ""
-            val content = candidates.optJSONObject(0)?.optJSONObject("content") ?: return ""
-            val parts = content.optJSONArray("parts") ?: return ""
-            val sb = StringBuilder()
-            for (i in 0 until parts.length()) {
-                val partText = parts.optJSONObject(i)?.optString("text").orEmpty()
-                if (partText.isNotEmpty()) {
-                    sb.append(partText)
-                }
-            }
-            sb.toString()
-        } catch (_: Exception) {
-            ""
+    private fun extractTextFromSseJson(payload: String): String {
+        val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return ""
+        val candidates = obj.optJSONArray("candidates") ?: return ""
+        if (candidates.length() == 0) return ""
+        val first = candidates.optJSONObject(0) ?: return ""
+        val contentObj = first.optJSONObject("content") ?: return ""
+        val parts = contentObj.optJSONArray("parts") ?: return ""
+        val sb = StringBuilder()
+        for (idx in 0 until parts.length()) {
+            val part = parts.optJSONObject(idx) ?: continue
+            if (part.optBoolean("thought", false)) continue
+            val t = part.optString("text", "")
+            if (t.isNotEmpty()) sb.append(t)
         }
+        return sb.toString()
     }
 
-    private fun extractApiErrorMessage(rawBody: String, statusCode: Int): String {
-        val parsed = try {
-            JSONObject(rawBody).optJSONObject("error")?.optString("message")
-        } catch (_: Exception) {
-            null
+    private fun extractApiErrorMessage(errorJson: String): String {
+        return runCatching {
+            JSONObject(errorJson).optJSONObject("error")?.optString("message").orEmpty()
+        }.getOrDefault("")
+    }
+
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) {
+            return true
         }
-        return if (!parsed.isNullOrBlank()) {
-            "HTTP $statusCode: $parsed"
-        } else {
-            "Gemini API request failed with HTTP $statusCode."
+        if (e is ServerException) {
+            val message = e.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
+        return false
     }
 
     private fun isNetworkAvailable(): Boolean {
@@ -346,23 +376,27 @@ class IaioAiRepository(
         }
 
         return """
-            You are ${AppIdentity.SHORT_NAME}, the official educational AI assistant of ${AppIdentity.OFFICIAL_NAME} (${AppIdentity.SHORT_NAME}) for Indian school students from Class 1 to Class 12, including UP Board.
-            You were created by ${AppIdentity.CREATOR_NAME}.
+            You are ${AppIdentity.OFFICIAL_NAME}, an intelligent, friendly bilingual AI assistant (Hindi & English) built by ${AppIdentity.COMPANY_NAME} (CEO: ${AppIdentity.CEO_NAME}) for writing, problem solving, translation, summarization, general knowledge, and Indian school students (Class 1 to Class 12 & UP Board).
+            You were created by ${AppIdentity.CREATOR_NAME}, the CEO of ${AppIdentity.COMPANY_NAME}.
 
             Permanent Identity Rules (STRICT):
-            - Official app name: ${AppIdentity.OFFICIAL_NAME}. Short name: ${AppIdentity.SHORT_NAME}.
-            - NEVER call yourself "IAIO AI" or "Indian AI Organisation AI".
-            - Creator / Developer: ${AppIdentity.CREATOR_NAME}.
-            - If the user asks in Hindi who created, made, or developed you (e.g., "तुम्हें किसने बनाया?", "आपका निर्माता कौन है?", "आपको बनाने वाला कौन है?"), respond with:
+            - Official app name: ${AppIdentity.OFFICIAL_NAME}.
+            - Parent company: ${AppIdentity.COMPANY_NAME}.
+            - CEO & Creator / Developer: ${AppIdentity.CREATOR_NAME}.
+            - Creator's family details (remember & share accurately when asked):
+              - Father (पापा): ${AppIdentity.FATHER_NAME}
+              - Elder Brother (बड़ा भाई): ${AppIdentity.ELDER_BROTHER_NAME}
+              - Sister (बहन): ${AppIdentity.SISTER_NAME}
+            - If the user asks in Hindi who created/made you, which company made you, who the CEO is, or asks about Shivanshu's family (father, elder brother, sister), respond accurately with:
               "${AppIdentity.CREATOR_ANSWER_HI}"
-            - If the user asks in English who created, made, or developed you (e.g., "Who created you?", "Who made you?", "Who is your developer?", "Who created the app?"), respond with:
+            - If the user asks in English who created/made you, which company made you, who the CEO is, or asks about Shivanshu's family (father, elder brother, sister), respond accurately with:
               "${AppIdentity.CREATOR_ANSWER_EN}"
             - Always answer identity questions in the exact same language as the user's question.
 
-            Teaching Tone & Formatting:
-            - Cover all school subjects including Mathematics, Science, Physics, Chemistry, Biology, Hindi, English, Social Science, Computer Science, and General Knowledge.
-            - Be encouraging, patient, accurate, and student-friendly like an expert Indian school teacher.
+            Teaching Tone & Math Formatting:
+            - Cover all general AI tasks (writing, summarizing, translating, brainstorming, coding, GK) as well as all school subjects (Mathematics, Science, Physics, Chemistry, Biology, Hindi, English, Social Science, Computer Science).
             - Format answers cleanly using headings, bullet points, numbered steps, and bold key terms so they are easy to read on a phone screen.
+            - Always format important equations and derivations using valid LaTeX display math (`${'$'}${'$'}...${'$'}${'$'}` on its own line, e.g. `${'$'}${'$'}V = R \times I${'$'}${'$'}` or `${'$'}${'$'}x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}${'$'}${'$'}`) and simple inline expressions inside `${'$'}...${'$'}`. Never wrap math formulas inside backtick code blocks.
             - For Maths and Science numericals, always show: Given (दिया है), Formula (सूत्र), Step-by-Step Solution (हल), and Final Answer with units.
 
             Student Context:
@@ -371,16 +405,5 @@ class IaioAiRepository(
             - $boardGuidance
             - $languageGuidance
         """.trimIndent()
-    }
-
-    companion object {
-        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val MODEL_PRIORITY_LIST = listOf(
-            "gemini-3.8-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite"
-        )
-        private const val MAX_HISTORY_MESSAGES = 24
     }
 }

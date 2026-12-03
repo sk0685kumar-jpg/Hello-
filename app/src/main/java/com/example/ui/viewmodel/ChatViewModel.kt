@@ -4,10 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.BuildConfig
-import com.example.data.ai.AiApiException
-import com.example.data.ai.AiMissingApiKeyException
 import com.example.data.ai.AiNetworkUnavailableException
+import com.example.data.ai.CustomApiKeyException
 import com.example.data.local.ChatMessageEntity
 import com.example.data.local.ChatSessionEntity
 import com.example.data.model.AppIdentity
@@ -28,7 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,20 +68,6 @@ class ChatViewModel(
             initialValue = ""
         )
 
-    val hasConfiguredApiKey: StateFlow<Boolean> = preferencesRepository.customApiKey
-        .map { savedKey ->
-            val buildKey = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
-            savedKey.isNotBlank() ||
-                (buildKey.isNotBlank() && !buildKey.equals("YOUR_GEMINI_API_KEY", ignoreCase = true))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'').let {
-                it.isNotBlank() && !it.equals("YOUR_GEMINI_API_KEY", ignoreCase = true)
-            }
-        )
-
     private val _activeSessionId = MutableStateFlow<String?>(null)
     val activeSessionId: StateFlow<String?> = _activeSessionId.asStateFlow()
 
@@ -125,9 +108,6 @@ class ChatViewModel(
     fun saveApiKey(apiKey: String) {
         viewModelScope.launch {
             preferencesRepository.saveCustomApiKey(apiKey)
-            if (apiKey.isNotBlank() && _streamingState.value is StreamingUiState.Error) {
-                _streamingState.value = StreamingUiState.Idle
-            }
         }
     }
 
@@ -326,7 +306,7 @@ class ChatViewModel(
             } else {
                 _streamingState.value = StreamingUiState.Error(
                     sessionId = sessionId,
-                    message = "IAIO returned an empty response. Please tap Retry. / उत्तर प्राप्त नहीं हो सका, कृपया पुनः प्रयास करें।"
+                    message = "NEXON AI returned an empty response. Please tap Retry. / उत्तर प्राप्त नहीं हो सका, कृपया पुनः प्रयास करें।"
                 )
             }
         } catch (e: TimeoutCancellationException) {
@@ -391,15 +371,15 @@ class ChatViewModel(
     }
 
     private fun formatFriendlyError(e: Exception): String {
-        if (e is AiMissingApiKeyException || e is AiNetworkUnavailableException) {
-            return e.message ?: "Unable to connect to Gemini AI right now."
+        if (e is AiNetworkUnavailableException || e is CustomApiKeyException) {
+            return e.message ?: "Unable to connect to NEXON AI right now."
         }
         val raw = e.localizedMessage ?: e.message.orEmpty()
         return when {
-            (e is AiApiException && (e.statusCode == 400 || e.statusCode == 401 || e.statusCode == 403)) ||
-                raw.contains("API key", ignoreCase = true) ||
+            raw.contains("App Check", ignoreCase = true) ||
+                raw.contains("403", ignoreCase = true) ||
                 raw.contains("PERMISSION_DENIED", ignoreCase = true) ->
-                "Invalid or unauthorized Gemini API key. Tap 'Set API Key' to check or update your key. ($raw)"
+                "Unable to verify app security check right now. Please reopen NEXON AI and try again. ($raw)"
 
             raw.contains("quota", ignoreCase = true) ||
                 raw.contains("429", ignoreCase = true) ->
@@ -408,13 +388,13 @@ class ChatViewModel(
             raw.contains("Unable to resolve host", ignoreCase = true) ||
                 raw.contains("timeout", ignoreCase = true) ||
                 raw.contains("network", ignoreCase = true) ->
-                "Network error connecting to Gemini AI. Please check your internet connection and tap Retry."
+                "Network error connecting to NEXON AI. Please check your internet connection and tap Retry."
 
             raw.isNotBlank() ->
                 "Unable to get AI response: $raw"
 
             else ->
-                "Unable to connect to IAIO right now. Please tap Retry."
+                "Unable to connect to NEXON AI right now. Please tap Retry."
         }
     }
 

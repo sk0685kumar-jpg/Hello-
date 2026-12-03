@@ -2,44 +2,30 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Indian Tricolour & Ashoka Chakra Brand Palette
-val SaffronBrand = Color(0xFFFF9933)
-val SaffronDeep = Color(0xFFD96B08)
-val SaffronContainerLight = Color(0xFFFFEDE0)
-val SaffronContainerDark = Color(0xFF472508)
+// NEXON AI Futuristic Black & Electric Blue Palette
+val NexonBlackBg = Color(0xFF02060D)
+val NexonBlackSurface = Color(0xFF07101F)
+val NexonBlackSurfaceVariant = Color(0xFF0B172B)
+val NexonBlackContainerHigh = Color(0xFF112240)
 
-val IndiaGreenBrand = Color(0xFF138808)
-val IndiaGreenDeep = Color(0xFF0E6B2C)
-val IndiaGreenContainerLight = Color(0xFFDDF5E4)
-val IndiaGreenContainerDark = Color(0xFF0B3B1E)
+val NexonElectricBlue = Color(0xFF0099FF)
+val NexonCyanBlue = Color(0xFF38BDF8)
+val NexonDeepBlue = Color(0xFF0A4DA6)
+val NexonBlueGlow = Color(0xFF1E88FF)
+val NexonBlueContainer = Color(0xFF0B2752)
+val NexonBlueContainerBright = Color(0xFF123770)
 
-val AshokaNavy = Color(0xFF0A2472)
-val AshokaNavyLight = Color(0xFF0E2A66)
-val AshokaNavySoft = Color(0xFFDCE6FF)
+val NexonOnlineGreen = Color(0xFF22C55E)
 
-// Light Editorial Paper Surface Palette
-val IvoryBackground = Color(0xFFFAF8F5)
-val IvorySurface = Color(0xFFFFFFFF)
-val IvorySurfaceVariant = Color(0xFFF1EDE6)
-val IvorySurfaceContainerHigh = Color(0xFFE9E4DB)
-val InkOnLight = Color(0xFF141B2D)
-val InkMutedOnLight = Color(0xFF545E75)
-val OutlineLight = Color(0xFFD7D1C7)
+val NexonInkWhite = Color(0xFFF2F7FF)
+val NexonInkMuted = Color(0xFF94ADC9)
+val NexonOutlineBlue = Color(0xFF1B4578)
 
-// Dark Midnight Ink Palette
-val MidnightBackground = Color(0xFF0B1120)
-val MidnightSurface = Color(0xFF121A2E)
-val MidnightSurfaceVariant = Color(0xFF1A2540)
-val MidnightSurfaceContainerHigh = Color(0xFF233052)
-val InkOnDark = Color(0xFFF3F6FC)
-val InkMutedOnDark = Color(0xFFA3B0CC)
-val OutlineDark = Color(0xFF2E3B5E)
+val NexonError = Color(0xFFFF6B7A)
+val NexonErrorContainer = Color(0xFF3D0C14)
+val NexonOnErrorContainer = Color(0xFFFFD8DC)
 
-val SkyIndigoDark = Color(0xFF96B8FF)
-val SaffronDarkAccent = Color(0xFFFFB469)
-val EmeraldDarkAccent = Color(0xFF5BE584)
-
-val ErrorLight = Color(0xFFBA1A1A)
-val ErrorContainerLight = Color(0xFFFFDAD6)
-val ErrorDark = Color(0xFFFFB4AB)
-val ErrorContainerDark = Color(0xFF93000A)
+// Legacy compatibility color aliases mapped to Black & Blue tokens
+val SaffronBrand = NexonElectricBlue
+val IndiaGreenBrand = NexonCyanBlue
+val AshokaNavy = NexonBlackSurface

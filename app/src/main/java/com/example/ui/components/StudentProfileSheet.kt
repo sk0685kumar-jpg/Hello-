@@ -79,12 +79,12 @@ fun StudentProfileSheet(
                 IaioChakraAvatar(size = 38.dp)
                 Column {
                     Text(
-                        text = "Student Learning Profile",
+                        text = "NEXON AI • Learning Profile",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "कक्षा 1–12 व यूपी बोर्ड के अनुसार AI ट्यूटर सेट करें",
+                        text = "कक्षा 1–12 व बोर्ड के अनुसार AI असिस्टेंट सेट करें",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
