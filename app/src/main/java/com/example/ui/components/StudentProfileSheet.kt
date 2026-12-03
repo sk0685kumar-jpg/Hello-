@@ -2,27 +2,31 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -37,20 +41,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.data.model.EducationBoard
 import com.example.data.model.EducationalCurator
 import com.example.data.model.StudentProfile
 import com.example.data.model.StudyLanguage
+import com.example.ui.theme.NexonBlackSurface
+import com.example.ui.theme.NexonBlackSurfaceVariant
+import com.example.ui.theme.NexonBlueContainer
+import com.example.ui.theme.NexonCyanBlue
+import com.example.ui.theme.NexonElectricBlue
+import com.example.ui.theme.NexonInkWhite
+import com.example.ui.theme.NexonOnlineGreen
+import com.example.ui.theme.NexonOutlineBlue
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StudentProfileSheet(
     currentProfile: StudentProfile,
+    hasCustomApiKey: Boolean,
     onDismiss: () -> Unit,
-    onSaveProfile: (StudentProfile) -> Unit
+    onSaveProfile: (StudentProfile) -> Unit,
+    onOpenApiKeyDialog: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedClass by remember(currentProfile) { mutableIntStateOf(currentProfile.classLevel) }
@@ -60,7 +78,8 @@ fun StudentProfileSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = NexonBlackSurface,
+        contentColor = NexonInkWhite,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -69,29 +88,101 @@ fun StudentProfileSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                IaioChakraAvatar(size = 38.dp)
+                IaioChakraAvatar(size = 40.dp)
                 Column {
                     Text(
-                        text = "NEXON AI • Learning Profile",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                append("Nexon ")
+                            }
+                            withStyle(SpanStyle(color = NexonElectricBlue, fontWeight = FontWeight.ExtraBold)) {
+                                append("Ai")
+                            }
+                            withStyle(SpanStyle(color = NexonCyanBlue, fontWeight = FontWeight.SemiBold)) {
+                                append(" • Settings")
+                            }
+                        },
+                        style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "कक्षा 1–12 व बोर्ड के अनुसार AI असिस्टेंट सेट करें",
+                        text = "Learning Mode & Gemini API Key Settings",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            TricolourAccentStrip(height = 3.dp)
+            TricolourAccentStrip(height = 2.5.dp)
+
+            // Single Gemini API Key option inside Settings
+            Surface(
+                onClick = onOpenApiKeyDialog,
+                shape = RoundedCornerShape(16.dp),
+                color = NexonBlackSurfaceVariant,
+                border = BorderStroke(
+                    1.2.dp,
+                    if (hasCustomApiKey) NexonElectricBlue else NexonOutlineBlue
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_api_key_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = NexonBlueContainer,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                tint = NexonElectricBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Gemini API Key",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (hasCustomApiKey) {
+                                "Custom Gemini API key active"
+                            } else {
+                                "Built-in AI ready • Tap to add personal key"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (hasCustomApiKey) NexonCyanBlue else NexonOnlineGreen
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Manage Gemini API Key",
+                        tint = NexonCyanBlue
+                    )
+                }
+            }
+
+            HorizontalDivider(color = NexonOutlineBlue.copy(alpha = 0.45f))
 
             // 1. Class 1 to 12 selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,14 +193,14 @@ fun StudentProfileSheet(
                     Icon(
                         imageVector = Icons.Rounded.School,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary
+                        tint = NexonCyanBlue
                     )
                     Text(
                         text = "Select Class (कक्षा चुनें) • ${
                             EducationalCurator.classStageLabel(selectedClass, selectedLanguage)
                         }",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
                     )
                 }
 
@@ -127,14 +218,10 @@ fun StudentProfileSheet(
                                 Surface(
                                     onClick = { selectedClass = cls },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    border = if (isSelected) null else BorderStroke(
+                                    color = if (isSelected) NexonElectricBlue else NexonBlackSurfaceVariant,
+                                    border = BorderStroke(
                                         1.dp,
-                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                        if (isSelected) NexonCyanBlue else NexonOutlineBlue.copy(alpha = 0.6f)
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
@@ -147,11 +234,7 @@ fun StudentProfileSheet(
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             ),
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
+                                            color = if (isSelected) Color.White else NexonInkWhite
                                         )
                                     }
                                 }
@@ -165,8 +248,8 @@ fun StudentProfileSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Education Board (बोर्ड चुनें)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -195,8 +278,17 @@ fun StudentProfileSheet(
                                 }
                             } else null,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                containerColor = NexonBlackSurfaceVariant,
+                                labelColor = NexonInkWhite,
+                                selectedContainerColor = NexonBlueContainer,
+                                selectedLabelColor = NexonCyanBlue,
+                                selectedLeadingIconColor = NexonCyanBlue
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = NexonOutlineBlue.copy(alpha = 0.6f),
+                                selectedBorderColor = NexonElectricBlue
                             ),
                             modifier = Modifier.testTag("board_chip_${board.code}")
                         )
@@ -213,12 +305,12 @@ fun StudentProfileSheet(
                     Icon(
                         imageVector = Icons.Rounded.Language,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary
+                        tint = NexonElectricBlue
                     )
                     Text(
                         text = "Response Language (भाषा माध्यम)",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
                     )
                 }
 
@@ -241,8 +333,17 @@ fun StudentProfileSheet(
                                 }
                             } else null,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                containerColor = NexonBlackSurfaceVariant,
+                                labelColor = NexonInkWhite,
+                                selectedContainerColor = NexonBlueContainer,
+                                selectedLabelColor = NexonCyanBlue,
+                                selectedLeadingIconColor = NexonCyanBlue
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = NexonOutlineBlue.copy(alpha = 0.6f),
+                                selectedBorderColor = NexonElectricBlue
                             ),
                             modifier = Modifier.testTag("lang_chip_${lang.code}")
                         )
@@ -261,6 +362,10 @@ fun StudentProfileSheet(
                     )
                     onDismiss()
                 },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NexonElectricBlue,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -268,8 +373,8 @@ fun StudentProfileSheet(
                     .testTag("save_profile_button")
             ) {
                 Text(
-                    text = "Apply • Class $selectedClass (${selectedBoard.displayName})",
-                    style = MaterialTheme.typography.labelLarge
+                    text = "Save Settings • Class $selectedClass (${selectedBoard.displayName})",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                 )
             }
         }
@@ -278,7 +383,7 @@ fun StudentProfileSheet(
 
 @Composable
 private fun BoxAlignmentCenter(content: @Composable () -> Unit) {
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),

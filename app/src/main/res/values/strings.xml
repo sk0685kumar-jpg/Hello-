@@ -11,6 +11,6 @@
     <string name="cd_share_response">Share response</string>
     <string name="cd_regenerate_response">Regenerate response</string>
     <string name="cd_delete_chat">Delete chat</string>
-    <string name="cd_welcome_banner">NEXON AI robot assistant</string>
-    <string name="cd_iaio_logo">NEXON AI logo</string>
+    <string name="cd_welcome_banner">Nexon Ai robot assistant</string>
+    <string name="cd_iaio_logo">Nexon Ai logo</string>
 </resources>

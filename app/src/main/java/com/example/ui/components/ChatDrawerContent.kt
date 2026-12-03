@@ -27,9 +27,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -77,13 +76,11 @@ import java.util.Locale
 fun ChatDrawerContent(
     sessions: List<ChatSessionEntity>,
     activeSessionId: String?,
-    hasCustomApiKey: Boolean,
     onGoHome: () -> Unit,
     onNewChat: () -> Unit,
     onSelectSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
-    onOpenProfileSheet: () -> Unit,
-    onOpenApiKeyDialog: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredSessions = remember(sessions, searchQuery) {
@@ -264,7 +261,7 @@ fun ChatDrawerContent(
                         )
                         Text(
                             text = if (searchQuery.isBlank()) {
-                                "No saved chats yet.\nAsk NEXON AI anything!"
+                                "No saved chats yet.\nAsk Nexon Ai anything!"
                             } else {
                                 "No chats matching \"$searchQuery\""
                             },
@@ -296,77 +293,35 @@ fun ChatDrawerContent(
                 }
             }
 
-            // Optional Gemini API Key shortcut
+            // Unified Settings shortcut (Learning Profile + Gemini API Key)
             Surface(
-                onClick = onOpenApiKeyDialog,
-                color = NexonBlackSurface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("drawer_api_key_button")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = null,
-                        tint = if (hasCustomApiKey) NexonElectricBlue else NexonCyanBlue,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Gemini API Key",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
-                        )
-                        Text(
-                            text = if (hasCustomApiKey) {
-                                "Custom Gemini API key active"
-                            } else {
-                                "Built-in AI ready • Add optional key"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = NexonOutlineBlue.copy(alpha = 0.45f))
-
-            // Student / Language Preferences shortcut
-            Surface(
-                onClick = onOpenProfileSheet,
+                onClick = onOpenSettings,
                 color = NexonBlackSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("drawer_profile_button")
+                    .testTag("drawer_settings_button")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
+                        imageVector = Icons.Rounded.Settings,
                         contentDescription = null,
                         tint = NexonCyanBlue,
                         modifier = Modifier.size(20.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Study & Language Mode",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "Settings",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = Color.White
                         )
                         Text(
-                            text = "Class 1–12 • Board • Hindi / English",
+                            text = "Class 1–12 • Language • Gemini API Key",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

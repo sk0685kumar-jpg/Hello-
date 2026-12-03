@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
@@ -66,7 +65,6 @@ import com.example.ui.theme.NexonBlueContainer
 import com.example.ui.theme.NexonCyanBlue
 import com.example.ui.theme.NexonDeepBlue
 import com.example.ui.theme.NexonElectricBlue
-import com.example.ui.theme.NexonOnlineGreen
 import com.example.ui.theme.NexonOutlineBlue
 import com.example.ui.viewmodel.StreamingUiState
 
@@ -80,11 +78,9 @@ private data class QuickCapability(
 @Composable
 fun NexonWelcomeHome(
     studentProfile: StudentProfile,
-    hasCustomApiKey: Boolean,
     errorState: StreamingUiState.Error?,
     onSelectLanguage: (StudyLanguage) -> Unit,
     onOpenProfileSheet: () -> Unit,
-    onOpenApiKeyDialog: () -> Unit,
     onQuickPromptClick: (String) -> Unit,
     onDismissError: () -> Unit
 ) {
@@ -322,63 +318,6 @@ fun NexonWelcomeHome(
                                 color = if (selected) NexonCyanBlue else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                }
-            }
-
-            // Gemini API Key Option Pill (Black & Electric Blue)
-            Surface(
-                onClick = onOpenApiKeyDialog,
-                shape = RoundedCornerShape(14.dp),
-                color = NexonBlackSurface,
-                border = BorderStroke(
-                    1.2.dp,
-                    if (hasCustomApiKey) NexonElectricBlue else NexonOutlineBlue
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("welcome_api_key_button")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = null,
-                        tint = NexonElectricBlue,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = if (studentProfile.language == StudyLanguage.HINDI) {
-                            "Gemini API Key जोड़ें / बदलें"
-                        } else {
-                            "Gemini API Key"
-                        },
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = NexonBlueContainer
-                    ) {
-                        Text(
-                            text = if (hasCustomApiKey) "Custom Key Active" else "Optional • AI Ready",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (hasCustomApiKey) NexonCyanBlue else NexonOnlineGreen,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
                     }
                 }
             }

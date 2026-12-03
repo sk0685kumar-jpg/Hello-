@@ -50,9 +50,9 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -156,7 +156,6 @@ fun IaioChatScreen(
             ChatDrawerContent(
                 sessions = sessions,
                 activeSessionId = activeSessionId,
-                hasCustomApiKey = customApiKey.isNotBlank(),
                 onGoHome = {
                     viewModel.startNewChat()
                     coroutineScope.launch { drawerState.close() }
@@ -172,13 +171,9 @@ fun IaioChatScreen(
                 onDeleteSession = { sessionId ->
                     viewModel.deleteSession(sessionId)
                 },
-                onOpenProfileSheet = {
+                onOpenSettings = {
                     coroutineScope.launch { drawerState.close() }
                     showProfileSheet = true
-                },
-                onOpenApiKeyDialog = {
-                    coroutineScope.launch { drawerState.close() }
-                    showApiKeyDialog = true
                 }
             )
         },
@@ -197,18 +192,13 @@ fun IaioChatScreen(
             ) {
                 NexonTopBar(
                     studentProfile = studentProfile,
-                    hasCustomApiKey = customApiKey.isNotBlank(),
                     onOpenDrawer = {
                         keyboardController?.hide()
                         coroutineScope.launch { drawerState.open() }
                     },
-                    onOpenProfileSheet = {
+                    onOpenSettings = {
                         keyboardController?.hide()
                         showProfileSheet = true
-                    },
-                    onOpenApiKeyDialog = {
-                        keyboardController?.hide()
-                        showApiKeyDialog = true
                     },
                     onNewChat = {
                         viewModel.startNewChat()
@@ -227,13 +217,11 @@ fun IaioChatScreen(
                     if (showWelcome) {
                         NexonWelcomeHome(
                             studentProfile = studentProfile,
-                            hasCustomApiKey = customApiKey.isNotBlank(),
                             errorState = streamingState as? StreamingUiState.Error,
                             onSelectLanguage = { lang ->
                                 viewModel.updateStudentProfile(studentProfile.copy(language = lang))
                             },
                             onOpenProfileSheet = { showProfileSheet = true },
-                            onOpenApiKeyDialog = { showApiKeyDialog = true },
                             onQuickPromptClick = { promptText ->
                                 keyboardController?.hide()
                                 viewModel.sendMessage(promptText)
@@ -255,10 +243,10 @@ fun IaioChatScreen(
                             onShare = { text ->
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "$text\n\n— NEXON AI")
+                                    putExtra(Intent.EXTRA_TEXT, "$text\n\n— Nexon Ai")
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(shareIntent, "Share NEXON AI answer")
+                                    Intent.createChooser(shareIntent, "Share Nexon Ai answer")
                                 )
                             },
                             onRegenerate = viewModel::regenerateLastResponse,
@@ -301,9 +289,14 @@ fun IaioChatScreen(
     if (showProfileSheet) {
         StudentProfileSheet(
             currentProfile = studentProfile,
+            hasCustomApiKey = customApiKey.isNotBlank(),
             onDismiss = { showProfileSheet = false },
             onSaveProfile = { updated ->
                 viewModel.updateStudentProfile(updated)
+            },
+            onOpenApiKeyDialog = {
+                showProfileSheet = false
+                showApiKeyDialog = true
             }
         )
     }
@@ -321,7 +314,7 @@ fun IaioChatScreen(
             onClearApiKey = {
                 viewModel.clearApiKey()
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Switched back to built-in Nexon AI")
+                    snackbarHostState.showSnackbar("Switched back to built-in Nexon Ai")
                 }
             }
         )
@@ -331,10 +324,8 @@ fun IaioChatScreen(
 @Composable
 private fun NexonTopBar(
     studentProfile: StudentProfile,
-    hasCustomApiKey: Boolean,
     onOpenDrawer: () -> Unit,
-    onOpenProfileSheet: () -> Unit,
-    onOpenApiKeyDialog: () -> Unit,
+    onOpenSettings: () -> Unit,
     onNewChat: () -> Unit
 ) {
     Surface(
@@ -412,7 +403,7 @@ private fun NexonTopBar(
 
                 // Class selector pill in Black & Electric Blue
                 Surface(
-                    onClick = onOpenProfileSheet,
+                    onClick = onOpenSettings,
                     shape = RoundedCornerShape(20.dp),
                     color = NexonBlueContainer,
                     border = BorderStroke(1.dp, NexonElectricBlue.copy(alpha = 0.75f)),
@@ -443,15 +434,15 @@ private fun NexonTopBar(
                 }
 
                 IconButton(
-                    onClick = onOpenApiKeyDialog,
+                    onClick = onOpenSettings,
                     modifier = Modifier
                         .size(48.dp)
-                        .testTag("top_api_key_button")
+                        .testTag("top_settings_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = "Add or manage Gemini API key",
-                        tint = if (hasCustomApiKey) NexonElectricBlue else NexonCyanBlue
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Open Nexon Ai Settings",
+                        tint = NexonCyanBlue
                     )
                 }
 
