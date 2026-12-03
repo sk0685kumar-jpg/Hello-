@@ -19,9 +19,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val database = AppDatabase.getInstance(applicationContext)
-        val aiRepository = IaioAiRepository(applicationContext)
-        val chatRepository = ChatRepository(database.chatDao(), aiRepository)
         val preferencesRepository = StudentPreferencesRepository(applicationContext)
+        val aiRepository = IaioAiRepository(applicationContext, preferencesRepository)
+        val chatRepository = ChatRepository(database.chatDao(), aiRepository)
 
         val viewModel = ViewModelProvider(
             this,

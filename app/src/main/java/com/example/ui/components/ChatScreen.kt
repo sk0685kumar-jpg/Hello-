@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.School
@@ -128,6 +129,8 @@ fun IaioChatScreen(
     val activeSessionId by viewModel.activeSessionId.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val studentProfile by viewModel.studentProfile.collectAsStateWithLifecycle()
+    val customApiKey by viewModel.customApiKey.collectAsStateWithLifecycle()
+    val hasConfiguredApiKey by viewModel.hasConfiguredApiKey.collectAsStateWithLifecycle()
     val composerText by viewModel.composerText.collectAsStateWithLifecycle()
     val streamingState by viewModel.streamingState.collectAsStateWithLifecycle()
 
@@ -135,6 +138,7 @@ fun IaioChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showApiKeyDialog by remember { mutableStateOf(false) }
 
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -154,6 +158,7 @@ fun IaioChatScreen(
             ChatDrawerContent(
                 sessions = sessions,
                 activeSessionId = activeSessionId,
+                hasConfiguredApiKey = hasConfiguredApiKey,
                 onNewChat = {
                     viewModel.startNewChat()
                     coroutineScope.launch { drawerState.close() }
@@ -164,6 +169,10 @@ fun IaioChatScreen(
                 },
                 onDeleteSession = { sessionId ->
                     viewModel.deleteSession(sessionId)
+                },
+                onOpenApiKeySettings = {
+                    coroutineScope.launch { drawerState.close() }
+                    showApiKeyDialog = true
                 }
             )
         },
@@ -182,6 +191,7 @@ fun IaioChatScreen(
             ) {
                 IaioTopBar(
                     studentProfile = studentProfile,
+                    hasConfiguredApiKey = hasConfiguredApiKey,
                     onOpenDrawer = {
                         keyboardController?.hide()
                         coroutineScope.launch { drawerState.open() }
@@ -189,6 +199,10 @@ fun IaioChatScreen(
                     onOpenProfileSheet = {
                         keyboardController?.hide()
                         showProfileSheet = true
+                    },
+                    onOpenApiKeyDialog = {
+                        keyboardController?.hide()
+                        showApiKeyDialog = true
                     },
                     onNewChat = {
                         viewModel.startNewChat()
@@ -207,11 +221,13 @@ fun IaioChatScreen(
                     if (showWelcome) {
                         WelcomeEducationHome(
                             studentProfile = studentProfile,
+                            hasConfiguredApiKey = hasConfiguredApiKey,
                             errorState = streamingState as? StreamingUiState.Error,
                             onSelectLanguage = { lang ->
                                 viewModel.updateStudentProfile(studentProfile.copy(language = lang))
                             },
                             onOpenProfileSheet = { showProfileSheet = true },
+                            onOpenApiKeyDialog = { showApiKeyDialog = true },
                             onStarterClick = { starter ->
                                 keyboardController?.hide()
                                 viewModel.sendMessage(starter.prompt)
@@ -241,6 +257,7 @@ fun IaioChatScreen(
                             },
                             onRegenerate = viewModel::regenerateLastResponse,
                             onRetryAfterError = viewModel::regenerateLastResponse,
+                            onOpenApiKeyDialog = { showApiKeyDialog = true },
                             onDismissError = viewModel::dismissError
                         )
                     }
@@ -249,6 +266,7 @@ fun IaioChatScreen(
                 ChatInputBar(
                     text = composerText,
                     studentProfile = studentProfile,
+                    hasConfiguredApiKey = hasConfiguredApiKey,
                     isGenerating = isGenerating,
                     focusRequester = inputFocusRequester,
                     onTextChange = viewModel::onComposerTextChange,
@@ -270,6 +288,10 @@ fun IaioChatScreen(
                     onOpenProfileSheet = {
                         keyboardController?.hide()
                         showProfileSheet = true
+                    },
+                    onOpenApiKeyDialog = {
+                        keyboardController?.hide()
+                        showApiKeyDialog = true
                     }
                 )
             }
@@ -285,13 +307,34 @@ fun IaioChatScreen(
             }
         )
     }
+
+    if (showApiKeyDialog) {
+        ApiKeyDialog(
+            currentKey = customApiKey,
+            onDismiss = { showApiKeyDialog = false },
+            onSaveKey = { key ->
+                viewModel.saveApiKey(key)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Gemini API key saved on this device")
+                }
+            },
+            onClearKey = {
+                viewModel.clearApiKey()
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Saved Gemini API key removed")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun IaioTopBar(
     studentProfile: StudentProfile,
+    hasConfiguredApiKey: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenProfileSheet: () -> Unit,
+    onOpenApiKeyDialog: () -> Unit,
     onNewChat: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
@@ -389,6 +432,19 @@ private fun IaioTopBar(
                 }
 
                 IconButton(
+                    onClick = onOpenApiKeyDialog,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("top_api_key_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = "Set Gemini API Key",
+                        tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
+                    )
+                }
+
+                IconButton(
                     onClick = onNewChat,
                     modifier = Modifier
                         .size(48.dp)
@@ -410,9 +466,11 @@ private fun IaioTopBar(
 @Composable
 private fun WelcomeEducationHome(
     studentProfile: StudentProfile,
+    hasConfiguredApiKey: Boolean,
     errorState: StreamingUiState.Error?,
     onSelectLanguage: (StudyLanguage) -> Unit,
     onOpenProfileSheet: () -> Unit,
+    onOpenApiKeyDialog: () -> Unit,
     onStarterClick: (StarterPrompt) -> Unit,
     onDismissError: () -> Unit
 ) {
@@ -436,8 +494,63 @@ private fun WelcomeEducationHome(
                 ErrorBannerCard(
                     message = errorState.message,
                     onRetry = null,
+                    onOpenApiKey = onOpenApiKeyDialog,
                     onDismiss = onDismissError
                 )
+            }
+
+            if (!hasConfiguredApiKey) {
+                Surface(
+                    onClick = onOpenApiKeyDialog,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    border = BorderStroke(1.2.dp, SaffronBrand.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("welcome_set_api_key_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = null,
+                            tint = SaffronBrand,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Add Gemini API Key • कुंजी जोड़ें",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "Tap here to paste your Gemini API key and start chatting.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = IndiaGreenBrand
+                        ) {
+                            Text(
+                                text = "Add Key",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             // Tiranga Hero Banner Card
@@ -733,6 +846,7 @@ private fun ChatConversationList(
     onShare: (String) -> Unit,
     onRegenerate: () -> Unit,
     onRetryAfterError: () -> Unit,
+    onOpenApiKeyDialog: () -> Unit,
     onDismissError: () -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -813,6 +927,7 @@ private fun ChatConversationList(
                     ErrorBannerCard(
                         message = errorBanner.message,
                         onRetry = onRetryAfterError,
+                        onOpenApiKey = onOpenApiKeyDialog,
                         onDismiss = onDismissError
                     )
                 }
@@ -1022,6 +1137,7 @@ private fun ConnectingAssistantPlaceholder(profileLabel: String) {
 private fun ErrorBannerCard(
     message: String,
     onRetry: (() -> Unit)?,
+    onOpenApiKey: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     Card(
@@ -1061,16 +1177,27 @@ private fun ErrorBannerCard(
                     )
                 }
             }
-            if (onRetry != null) {
+            if (onRetry != null || onOpenApiKey != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    Button(
-                        onClick = onRetry,
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Retry • पुनः प्रयास करें")
+                    if (onOpenApiKey != null && message.contains("API key", ignoreCase = true)) {
+                        Button(
+                            onClick = onOpenApiKey,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("error_set_api_key_button")
+                        ) {
+                            Text("Set API Key • कुंजी जोड़ें")
+                        }
+                    }
+                    if (onRetry != null) {
+                        Button(
+                            onClick = onRetry,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Retry • पुनः प्रयास करें")
+                        }
                     }
                 }
             }
@@ -1082,12 +1209,14 @@ private fun ErrorBannerCard(
 private fun ChatInputBar(
     text: String,
     studentProfile: StudentProfile,
+    hasConfiguredApiKey: Boolean,
     isGenerating: Boolean,
     focusRequester: FocusRequester,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
-    onOpenProfileSheet: () -> Unit
+    onOpenProfileSheet: () -> Unit,
+    onOpenApiKeyDialog: () -> Unit
 ) {
     val pillInteraction = remember { MutableInteractionSource() }
 
@@ -1138,18 +1267,29 @@ private fun ChatInputBar(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenApiKeyDialog)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("composer_api_key_pill")
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(IndiaGreenBrand)
+                                .background(if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand)
                         )
                         Text(
-                            text = "Gemini AI API",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                            text = if (hasConfiguredApiKey) "API Key Ready" else "Set API Key",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = if (hasConfiguredApiKey) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                            } else {
+                                SaffronBrand
+                            }
                         )
                     }
                 }

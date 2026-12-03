@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.ai.AiApiException
 import com.example.data.ai.AiMissingApiKeyException
 import com.example.data.ai.AiNetworkUnavailableException
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,6 +62,26 @@ class ChatViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = StudentProfile()
+        )
+
+    val customApiKey: StateFlow<String> = preferencesRepository.customApiKey
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = ""
+        )
+
+    val hasConfiguredApiKey: StateFlow<Boolean> = preferencesRepository.customApiKey
+        .map { savedKey ->
+            val buildKey = BuildConfig.GEMINI_API_KEY.trim()
+            savedKey.isNotBlank() || (buildKey.isNotBlank() && buildKey != "YOUR_GEMINI_API_KEY")
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = BuildConfig.GEMINI_API_KEY.trim().let {
+                it.isNotBlank() && it != "YOUR_GEMINI_API_KEY"
+            }
         )
 
     private val _activeSessionId = MutableStateFlow<String?>(null)
@@ -96,6 +118,21 @@ class ChatViewModel(
             if (currentSessionId != null) {
                 chatRepository.updateSessionProfile(currentSessionId, profile)
             }
+        }
+    }
+
+    fun saveApiKey(apiKey: String) {
+        viewModelScope.launch {
+            preferencesRepository.saveCustomApiKey(apiKey)
+            if (apiKey.isNotBlank() && _streamingState.value is StreamingUiState.Error) {
+                _streamingState.value = StreamingUiState.Idle
+            }
+        }
+    }
+
+    fun clearApiKey() {
+        viewModelScope.launch {
+            preferencesRepository.clearCustomApiKey()
         }
     }
 
@@ -361,7 +398,7 @@ class ChatViewModel(
             (e is AiApiException && (e.statusCode == 400 || e.statusCode == 401 || e.statusCode == 403)) ||
                 raw.contains("API key", ignoreCase = true) ||
                 raw.contains("PERMISSION_DENIED", ignoreCase = true) ->
-                "Invalid or unauthorized Gemini API key. Please verify GEMINI_API_KEY in the Secrets panel in AI Studio. ($raw)"
+                "Invalid or unauthorized Gemini API key. Tap 'Set API Key' to check or update your key. ($raw)"
 
             raw.contains("quota", ignoreCase = true) ||
                 raw.contains("429", ignoreCase = true) ->

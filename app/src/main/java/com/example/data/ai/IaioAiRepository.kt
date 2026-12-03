@@ -10,11 +10,13 @@ import com.example.data.model.AppIdentity
 import com.example.data.model.EducationBoard
 import com.example.data.model.StudentProfile
 import com.example.data.model.StudyLanguage
+import com.example.data.preferences.StudentPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.MediaType.Companion.toMediaType
@@ -34,7 +36,10 @@ class AiNetworkUnavailableException(message: String) : Exception(message)
 class AiMissingApiKeyException(message: String) : Exception(message)
 class AiApiException(val statusCode: Int, message: String) : Exception(message)
 
-class IaioAiRepository(private val appContext: Context) {
+class IaioAiRepository(
+    private val appContext: Context,
+    private val preferencesRepository: StudentPreferencesRepository
+) {
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -50,10 +55,17 @@ class IaioAiRepository(private val appContext: Context) {
         historyMessages: List<ChatMessageEntity>,
         userPrompt: String
     ): Flow<String> = flow {
-        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
-        if (apiKey.isEmpty() || apiKey == PLACEHOLDER_KEY) {
+        val userSavedKey = preferencesRepository.customApiKey.first().trim()
+        val buildConfigKey = BuildConfig.GEMINI_API_KEY.trim()
+        val apiKey = when {
+            userSavedKey.isNotEmpty() -> userSavedKey
+            buildConfigKey.isNotEmpty() && buildConfigKey != PLACEHOLDER_KEY -> buildConfigKey
+            else -> ""
+        }
+
+        if (apiKey.isEmpty()) {
             throw AiMissingApiKeyException(
-                "Gemini API key is not configured. Please add GEMINI_API_KEY in the Secrets panel in AI Studio and rebuild. / Gemini API कुंजी सेट नहीं है। कृपया AI Studio के Secrets पैनल में GEMINI_API_KEY जोड़ें।"
+                "Gemini API key not added yet. Tap 'Set API Key' to paste your key. / Gemini API कुंजी सेट नहीं है। कृपया 'Set API Key' पर टैप करके अपनी कुंजी जोड़ें।"
             )
         }
 

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,9 +66,11 @@ import java.util.Locale
 fun ChatDrawerContent(
     sessions: List<ChatSessionEntity>,
     activeSessionId: String?,
+    hasConfiguredApiKey: Boolean,
     onNewChat: () -> Unit,
     onSelectSession: (String) -> Unit,
-    onDeleteSession: (String) -> Unit
+    onDeleteSession: (String) -> Unit,
+    onOpenApiKeySettings: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredSessions = remember(sessions, searchQuery) {
@@ -242,6 +245,50 @@ fun ChatDrawerContent(
                             isActive = isActive,
                             onClick = { onSelectSession(session.id) },
                             onDelete = { onDeleteSession(session.id) }
+                        )
+                    }
+                }
+            }
+
+            // In-app Gemini API Key shortcut
+            Surface(
+                onClick = onOpenApiKeySettings,
+                color = if (hasConfiguredApiKey) {
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("drawer_api_key_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Gemini API Key",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (hasConfiguredApiKey) {
+                                "Key saved • टैप करके बदलें"
+                            } else {
+                                "Tap to add your API key • कुंजी जोड़ें"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (hasConfiguredApiKey) IndiaGreenBrand else MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
