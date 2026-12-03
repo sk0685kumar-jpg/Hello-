@@ -56,10 +56,10 @@ class IaioAiRepository(
         userPrompt: String
     ): Flow<String> = flow {
         val userSavedKey = preferencesRepository.customApiKey.first().trim()
-        val buildConfigKey = BuildConfig.GEMINI_API_KEY.trim()
+        val buildConfigKey = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
         val apiKey = when {
             userSavedKey.isNotEmpty() -> userSavedKey
-            buildConfigKey.isNotEmpty() && buildConfigKey != PLACEHOLDER_KEY -> buildConfigKey
+            buildConfigKey.isNotEmpty() && !buildConfigKey.equals(PLACEHOLDER_KEY, ignoreCase = true) -> buildConfigKey
             else -> ""
         }
 

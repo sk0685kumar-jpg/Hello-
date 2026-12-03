@@ -291,6 +291,17 @@ fun ChatDrawerContent(
                             color = if (hasConfiguredApiKey) IndiaGreenBrand else MaterialTheme.colorScheme.secondary
                         )
                     }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
+                    ) {
+                        Text(
+                            text = if (hasConfiguredApiKey) "Edit" else "Add Key",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 

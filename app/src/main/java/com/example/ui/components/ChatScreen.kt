@@ -139,6 +139,7 @@ fun IaioChatScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showProfileSheet by remember { mutableStateOf(false) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    var pendingPromptAfterKey by remember { mutableStateOf<String?>(null) }
 
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -230,7 +231,12 @@ fun IaioChatScreen(
                             onOpenApiKeyDialog = { showApiKeyDialog = true },
                             onStarterClick = { starter ->
                                 keyboardController?.hide()
-                                viewModel.sendMessage(starter.prompt)
+                                if (!hasConfiguredApiKey) {
+                                    pendingPromptAfterKey = starter.prompt
+                                    showApiKeyDialog = true
+                                } else {
+                                    viewModel.sendMessage(starter.prompt)
+                                }
                             },
                             onDismissError = viewModel::dismissError
                         )
@@ -279,6 +285,10 @@ fun IaioChatScreen(
                                     "Type a question in Hindi or English to send"
                                 )
                             }
+                        } else if (!hasConfiguredApiKey) {
+                            keyboardController?.hide()
+                            pendingPromptAfterKey = composerText.trim()
+                            showApiKeyDialog = true
                         } else {
                             keyboardController?.hide()
                             viewModel.sendMessage()
@@ -311,14 +321,26 @@ fun IaioChatScreen(
     if (showApiKeyDialog) {
         ApiKeyDialog(
             currentKey = customApiKey,
-            onDismiss = { showApiKeyDialog = false },
+            onDismiss = {
+                showApiKeyDialog = false
+                pendingPromptAfterKey = null
+            },
             onSaveKey = { key ->
                 viewModel.saveApiKey(key)
+                val queuedPrompt = pendingPromptAfterKey
+                pendingPromptAfterKey = null
+                if (!queuedPrompt.isNullOrBlank()) {
+                    if (composerText.trim() == queuedPrompt) {
+                        viewModel.onComposerTextChange("")
+                    }
+                    viewModel.sendMessage(queuedPrompt)
+                }
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar("Gemini API key saved on this device")
                 }
             },
             onClearKey = {
+                pendingPromptAfterKey = null
                 viewModel.clearApiKey()
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar("Saved Gemini API key removed")
@@ -371,10 +393,10 @@ private fun IaioTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    IaioChakraAvatar(size = 36.dp)
+                    IaioChakraAvatar(size = 34.dp)
                     Column {
                         Text(
                             text = "IAIO",
@@ -386,7 +408,7 @@ private fun IaioTopBar(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Indian AI Organisation",
+                            text = "Indian AI Org",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold
                             ),
@@ -411,16 +433,17 @@ private fun IaioTopBar(
                         .testTag("top_profile_pill")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "Class ${studentProfile.classLevel}",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1
                         )
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -431,17 +454,45 @@ private fun IaioTopBar(
                     }
                 }
 
-                IconButton(
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // Labeled API Key pill button so users can always spot it immediately
+                Surface(
                     onClick = onOpenApiKeyDialog,
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (hasConfiguredApiKey) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f)
+                    } else {
+                        SaffronBrand.copy(alpha = 0.16f)
+                    },
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
+                    ),
                     modifier = Modifier
-                        .size(48.dp)
+                        .height(36.dp)
                         .testTag("top_api_key_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = "Set Gemini API Key",
-                        tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = "Set Gemini API Key",
+                            tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (hasConfiguredApiKey) "Key ✓" else "API Key",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand,
+                            maxLines = 1
+                        )
+                    }
                 }
 
                 IconButton(
@@ -499,56 +550,69 @@ private fun WelcomeEducationHome(
                 )
             }
 
-            if (!hasConfiguredApiKey) {
-                Surface(
-                    onClick = onOpenApiKeyDialog,
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
-                    border = BorderStroke(1.2.dp, SaffronBrand.copy(alpha = 0.7f)),
+            Surface(
+                onClick = onOpenApiKeyDialog,
+                shape = RoundedCornerShape(16.dp),
+                color = if (hasConfiguredApiKey) {
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                },
+                border = BorderStroke(
+                    1.3.dp,
+                    if (hasConfiguredApiKey) IndiaGreenBrand.copy(alpha = 0.65f) else SaffronBrand
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("welcome_set_api_key_button")
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("welcome_set_api_key_button")
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Key,
-                            contentDescription = null,
-                            tint = SaffronBrand,
-                            modifier = Modifier.size(24.dp)
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (hasConfiguredApiKey) {
+                                "Gemini API Key Saved • कुंजी सेव है"
+                            } else {
+                                "Add Gemini API Key • कुंजी जोड़ें"
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Add Gemini API Key • कुंजी जोड़ें",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "Tap here to paste your Gemini API key and start chatting.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = IndiaGreenBrand
-                        ) {
-                            Text(
-                                text = "Add Key",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                        Text(
+                            text = if (hasConfiguredApiKey) {
+                                "Tap here to view, update, or remove your Gemini API key."
+                            } else {
+                                "Tap here to paste your Gemini API key and start chatting."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
+                    ) {
+                        Text(
+                            text = if (hasConfiguredApiKey) "Edit Key" else "Add Key",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
@@ -1265,32 +1329,39 @@ private fun ChatInputBar(
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenApiKeyDialog)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                            .testTag("composer_api_key_pill")
+                    Surface(
+                        onClick = onOpenApiKeyDialog,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (hasConfiguredApiKey) {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            SaffronBrand.copy(alpha = 0.14f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasConfiguredApiKey) IndiaGreenBrand.copy(alpha = 0.45f) else SaffronBrand.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier.testTag("composer_api_key_pill")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand)
-                        )
-                        Text(
-                            text = if (hasConfiguredApiKey) "API Key Ready" else "Set API Key",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = if (hasConfiguredApiKey) {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                            } else {
-                                SaffronBrand
-                            }
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                tint = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (hasConfiguredApiKey) "API Key ✓" else "Add API Key",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (hasConfiguredApiKey) IndiaGreenBrand else SaffronBrand
+                            )
+                        }
                     }
                 }
 

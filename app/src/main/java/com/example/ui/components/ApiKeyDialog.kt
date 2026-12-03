@@ -94,7 +94,7 @@ fun ApiKeyDialog(
                     }
 
                     Text(
-                        text = "Apni Google AI Studio (aistudio.google.com) se banayi Gemini API key yahan paste karein. Yeh sirf aapke phone mein private save rahegi.",
+                        text = "1. Google AI Studio (aistudio.google.com/apikey) se banayi gayi Gemini API key copy karein.\n2. Neeche box mein paste karein aur 'Save • सेव करें' dabayein.\n(Yeh key sirf aapke phone mein safe save rahegi.)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -73,14 +73,15 @@ class ChatViewModel(
 
     val hasConfiguredApiKey: StateFlow<Boolean> = preferencesRepository.customApiKey
         .map { savedKey ->
-            val buildKey = BuildConfig.GEMINI_API_KEY.trim()
-            savedKey.isNotBlank() || (buildKey.isNotBlank() && buildKey != "YOUR_GEMINI_API_KEY")
+            val buildKey = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
+            savedKey.isNotBlank() ||
+                (buildKey.isNotBlank() && !buildKey.equals("YOUR_GEMINI_API_KEY", ignoreCase = true))
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = BuildConfig.GEMINI_API_KEY.trim().let {
-                it.isNotBlank() && it != "YOUR_GEMINI_API_KEY"
+            initialValue = BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'').let {
+                it.isNotBlank() && !it.equals("YOUR_GEMINI_API_KEY", ignoreCase = true)
             }
         )
 
