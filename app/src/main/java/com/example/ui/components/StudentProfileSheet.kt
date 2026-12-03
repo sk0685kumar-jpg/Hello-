@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Button
@@ -26,7 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -58,17 +55,14 @@ import com.example.ui.theme.NexonBlueContainer
 import com.example.ui.theme.NexonCyanBlue
 import com.example.ui.theme.NexonElectricBlue
 import com.example.ui.theme.NexonInkWhite
-import com.example.ui.theme.NexonOnlineGreen
 import com.example.ui.theme.NexonOutlineBlue
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StudentProfileSheet(
     currentProfile: StudentProfile,
-    hasCustomApiKey: Boolean,
     onDismiss: () -> Unit,
-    onSaveProfile: (StudentProfile) -> Unit,
-    onOpenApiKeyDialog: () -> Unit
+    onSaveProfile: (StudentProfile) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedClass by remember(currentProfile) { mutableIntStateOf(currentProfile.classLevel) }
@@ -106,13 +100,13 @@ fun StudentProfileSheet(
                                 append("Ai")
                             }
                             withStyle(SpanStyle(color = NexonCyanBlue, fontWeight = FontWeight.SemiBold)) {
-                                append(" • Settings")
+                                append(" • Learning Mode")
                             }
                         },
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "Learning Mode & Gemini API Key Settings",
+                        text = "कक्षा 1–12, बोर्ड व भाषा चुनें",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -120,69 +114,6 @@ fun StudentProfileSheet(
             }
 
             TricolourAccentStrip(height = 2.5.dp)
-
-            // Single Gemini API Key option inside Settings
-            Surface(
-                onClick = onOpenApiKeyDialog,
-                shape = RoundedCornerShape(16.dp),
-                color = NexonBlackSurfaceVariant,
-                border = BorderStroke(
-                    1.2.dp,
-                    if (hasCustomApiKey) NexonElectricBlue else NexonOutlineBlue
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("settings_api_key_button")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = NexonBlueContainer,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Key,
-                                contentDescription = null,
-                                tint = NexonElectricBlue,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Gemini API Key",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Text(
-                            text = if (hasCustomApiKey) {
-                                "Custom Gemini API key active"
-                            } else {
-                                "Built-in AI ready • Tap to add personal key"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (hasCustomApiKey) NexonCyanBlue else NexonOnlineGreen
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Manage Gemini API Key",
-                        tint = NexonCyanBlue
-                    )
-                }
-            }
-
-            HorizontalDivider(color = NexonOutlineBlue.copy(alpha = 0.45f))
 
             // 1. Class 1 to 12 selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

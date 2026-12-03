@@ -136,7 +136,7 @@ fun IaioChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showProfileSheet by remember { mutableStateOf(false) }
-    var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showSettingsScreen by remember { mutableStateOf(false) }
 
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -145,6 +145,19 @@ fun IaioChatScreen(
 
     val isGenerating = streamingState is StreamingUiState.Connecting ||
         streamingState is StreamingUiState.Streaming
+
+    if (showSettingsScreen) {
+        SettingsScreen(
+            studentProfile = studentProfile,
+            currentApiKey = customApiKey,
+            onUpdateProfile = viewModel::updateStudentProfile,
+            onSaveApiKey = viewModel::saveApiKey,
+            onClearApiKey = viewModel::clearApiKey,
+            onBack = { showSettingsScreen = false },
+            modifier = modifier
+        )
+        return
+    }
 
     BackHandler(enabled = drawerState.isOpen) {
         coroutineScope.launch { drawerState.close() }
@@ -173,7 +186,7 @@ fun IaioChatScreen(
                 },
                 onOpenSettings = {
                     coroutineScope.launch { drawerState.close() }
-                    showProfileSheet = true
+                    showSettingsScreen = true
                 }
             )
         },
@@ -196,9 +209,13 @@ fun IaioChatScreen(
                         keyboardController?.hide()
                         coroutineScope.launch { drawerState.open() }
                     },
-                    onOpenSettings = {
+                    onOpenProfileSheet = {
                         keyboardController?.hide()
                         showProfileSheet = true
+                    },
+                    onOpenSettings = {
+                        keyboardController?.hide()
+                        showSettingsScreen = true
                     },
                     onNewChat = {
                         viewModel.startNewChat()
@@ -289,33 +306,9 @@ fun IaioChatScreen(
     if (showProfileSheet) {
         StudentProfileSheet(
             currentProfile = studentProfile,
-            hasCustomApiKey = customApiKey.isNotBlank(),
             onDismiss = { showProfileSheet = false },
             onSaveProfile = { updated ->
                 viewModel.updateStudentProfile(updated)
-            },
-            onOpenApiKeyDialog = {
-                showProfileSheet = false
-                showApiKeyDialog = true
-            }
-        )
-    }
-
-    if (showApiKeyDialog) {
-        ApiKeyDialog(
-            currentApiKey = customApiKey,
-            onDismiss = { showApiKeyDialog = false },
-            onSaveApiKey = { key ->
-                viewModel.saveApiKey(key)
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Custom Gemini API key saved")
-                }
-            },
-            onClearApiKey = {
-                viewModel.clearApiKey()
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Switched back to built-in Nexon Ai")
-                }
             }
         )
     }
@@ -325,6 +318,7 @@ fun IaioChatScreen(
 private fun NexonTopBar(
     studentProfile: StudentProfile,
     onOpenDrawer: () -> Unit,
+    onOpenProfileSheet: () -> Unit,
     onOpenSettings: () -> Unit,
     onNewChat: () -> Unit
 ) {
@@ -403,7 +397,7 @@ private fun NexonTopBar(
 
                 // Class selector pill in Black & Electric Blue
                 Surface(
-                    onClick = onOpenSettings,
+                    onClick = onOpenProfileSheet,
                     shape = RoundedCornerShape(20.dp),
                     color = NexonBlueContainer,
                     border = BorderStroke(1.dp, NexonElectricBlue.copy(alpha = 0.75f)),
