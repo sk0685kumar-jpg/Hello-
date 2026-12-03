@@ -15,14 +15,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +59,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -73,7 +77,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +91,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -109,6 +113,8 @@ import com.example.data.model.EducationalCurator
 import com.example.data.model.StarterPrompt
 import com.example.data.model.StudentProfile
 import com.example.data.model.StudyLanguage
+import com.example.ui.theme.IndiaGreenBrand
+import com.example.ui.theme.SaffronBrand
 import com.example.ui.viewmodel.ChatViewModel
 import com.example.ui.viewmodel.StreamingUiState
 import kotlinx.coroutines.launch
@@ -288,16 +294,22 @@ private fun IaioTopBar(
     onOpenProfileSheet: () -> Unit,
     onNewChat: () -> Unit
 ) {
+    val isDark = isSystemInDarkTheme()
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.statusBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .background(tirangaHeaderBrush(isDark))
+                .statusBarsPadding()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(62.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -316,10 +328,10 @@ private fun IaioTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    IaioChakraAvatar(size = 30.dp)
+                    IaioChakraAvatar(size = 36.dp)
                     Column {
                         Text(
                             text = "IAIO",
@@ -332,7 +344,9 @@ private fun IaioTopBar(
                         )
                         Text(
                             text = "Indian AI Organisation",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -340,14 +354,14 @@ private fun IaioTopBar(
                     }
                 }
 
-                // Class & Board selector pill
+                // Class & Board selector pill in Tiranga accent
                 Surface(
                     onClick = onOpenProfileSheet,
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
                     border = BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        SaffronBrand.copy(alpha = 0.55f)
                     ),
                     modifier = Modifier
                         .height(36.dp)
@@ -363,12 +377,12 @@ private fun IaioTopBar(
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Change Class or Board",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -383,12 +397,12 @@ private fun IaioTopBar(
                     Icon(
                         imageVector = Icons.Rounded.AddComment,
                         contentDescription = stringResource(R.string.cd_new_chat),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.tertiary
                     )
                 }
             }
 
-            TricolourAccentStrip(height = 2.5.dp)
+            TricolourAccentStrip(height = 3.5.dp)
         }
     }
 }
@@ -426,31 +440,60 @@ private fun WelcomeEducationHome(
                 )
             }
 
-            // Hero Banner Card
+            // Tiranga Hero Banner Card
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 border = BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    SaffronBrand.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_iaio_study_banner),
-                        contentDescription = stringResource(R.string.cd_welcome_banner),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(144.dp)
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_iaio_tiranga_banner),
+                            contentDescription = stringResource(R.string.cd_welcome_banner),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(164.dp)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, SaffronBrand.copy(alpha = 0.5f)),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                IaioChakraAvatar(size = 22.dp)
+                                Text(
+                                    text = "IAIO • भारतीय AI",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    TricolourAccentStrip(height = 3.5.dp)
+
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = if (studentProfile.language == StudyLanguage.HINDI) {
@@ -463,15 +506,15 @@ private fun WelcomeEducationHome(
                         )
                         Text(
                             text = if (studentProfile.language == StudyLanguage.HINDI) {
-                                "कक्षा 1 से 12 और यूपी बोर्ड के लिए आपका द्विभाषी AI Assistant।"
+                                "कक्षा 1 से 12 और यूपी बोर्ड के लिए आपका द्विभाषी भारतीय AI ट्यूटर।"
                             } else {
-                                "Your bilingual Hindi & English AI assistant for Class 1–12 & UP Board."
+                                "Your bilingual Hindi & English AI tutor for Class 1–12 & UP Board."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -482,8 +525,9 @@ private fun WelcomeEducationHome(
                                 onClick = onOpenProfileSheet,
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer,
+                                border = BorderStroke(1.dp, SaffronBrand.copy(alpha = 0.45f)),
                                 modifier = Modifier
-                                    .height(40.dp)
+                                    .height(42.dp)
                                     .testTag("welcome_class_board_button")
                             ) {
                                 Row(
@@ -504,37 +548,72 @@ private fun WelcomeEducationHome(
                                     )
                                 }
                             }
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                border = BorderStroke(1.dp, IndiaGreenBrand.copy(alpha = 0.45f)),
+                                modifier = Modifier.height(42.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.School,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Class 1–12",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Quick language switcher
+            // Quick Tiranga-accented language switcher
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StudyLanguage.entries.forEach { lang ->
+                StudyLanguage.entries.forEachIndexed { index, lang ->
                     val selected = studentProfile.language == lang
+                    val (selectedContainer, selectedBorder, selectedText) = when (index) {
+                        0 -> Triple(
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            SaffronBrand,
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        1 -> Triple(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        else -> Triple(
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                            IndiaGreenBrand,
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+
                     Surface(
                         onClick = { onSelectLanguage(lang) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
+                        color = if (selected) selectedContainer else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
-                            1.dp,
-                            if (selected) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                            }
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) selectedBorder else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(46.dp)
                             .testTag("welcome_lang_${lang.code}")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -543,11 +622,7 @@ private fun WelcomeEducationHome(
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
+                                color = if (selected) selectedText else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -577,9 +652,15 @@ private fun WelcomeEducationHome(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                starters.forEach { starter ->
+                starters.forEachIndexed { idx, starter ->
+                    val accentColor = when (idx % 3) {
+                        0 -> SaffronBrand
+                        1 -> MaterialTheme.colorScheme.primary
+                        else -> IndiaGreenBrand
+                    }
                     StarterPromptCard(
                         starter = starter,
+                        accentColor = accentColor,
                         onClick = { onStarterClick(starter) }
                     )
                 }
@@ -593,6 +674,7 @@ private fun WelcomeEducationHome(
 @Composable
 private fun StarterPromptCard(
     starter: StarterPrompt,
+    accentColor: Color,
     onClick: () -> Unit
 ) {
     Card(
@@ -603,26 +685,40 @@ private fun StarterPromptCard(
         ),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            accentColor.copy(alpha = 0.28f)
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("starter_card_${starter.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
-            Text(
-                text = starter.subjectTag,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.secondary
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(accentColor)
             )
-            Text(
-                text = starter.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = starter.subjectTag,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor
+                )
+                Text(
+                    text = starter.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
@@ -734,6 +830,7 @@ private fun UserChatBubble(text: String) {
         Surface(
             color = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
+            border = BorderStroke(1.dp, SaffronBrand.copy(alpha = 0.55f)),
             shape = RoundedCornerShape(
                 topStart = 20.dp,
                 topEnd = 20.dp,
@@ -762,80 +859,89 @@ private fun AssistantChatMessage(
     onShare: () -> Unit,
     onRegenerate: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            IaioChakraAvatar(size = 28.dp)
-            Text(
-                text = "IAIO",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Text(
-                    text = profileLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            TricolourAccentStrip(height = 2.5.dp)
 
-        MarkdownMessageText(
-            markdown = content,
-            isStreaming = isStreaming,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp)
-        )
-
-        if (showActions) {
-            Row(
-                modifier = Modifier.padding(start = 30.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(
-                    onClick = onCopy,
-                    modifier = Modifier.size(48.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = stringResource(R.string.cd_copy_response),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                    IaioChakraAvatar(size = 30.dp)
+                    Text(
+                        text = "IAIO",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                }
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Share,
-                        contentDescription = stringResource(R.string.cd_share_response),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                if (showRegenerate) {
-                    IconButton(
-                        onClick = onRegenerate,
-                        modifier = Modifier.size(48.dp)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.cd_regenerate_response),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = profileLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
+                    }
+                }
+
+                MarkdownMessageText(
+                    markdown = content,
+                    isStreaming = isStreaming,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (showActions) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onCopy,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = stringResource(R.string.cd_copy_response),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onShare,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.cd_share_response),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        if (showRegenerate) {
+                            IconButton(
+                                onClick = onRegenerate,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = stringResource(R.string.cd_regenerate_response),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -856,50 +962,58 @@ private fun ConnectingAssistantPlaceholder(profileLabel: String) {
         label = "pulse_alpha"
     )
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, SaffronBrand.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            IaioChakraAvatar(size = 28.dp)
-            Text(
-                text = "IAIO",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
+        Column(modifier = Modifier.fillMaxWidth()) {
+            TricolourAccentStrip(height = 2.5.dp)
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = profileLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    IaioChakraAvatar(size = 30.dp)
+                    Text(
+                        text = "IAIO",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = profileLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.alpha(pulseAlpha),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(SaffronBrand)
+                    )
+                    Text(
+                        text = "Thinking... / उत्तर तैयार हो रहा है...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-        }
-        Row(
-            modifier = Modifier
-                .padding(start = 38.dp)
-                .alpha(pulseAlpha),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondary)
-            )
-            Text(
-                text = "Thinking... / उत्तर तैयार हो रहा है...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
@@ -938,7 +1052,7 @@ private fun ErrorBannerCard(
                 )
                 IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -982,172 +1096,191 @@ private fun ChatInputBar(
         tonalElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Subtle Class / Board / Language status row above composer
-            Row(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            TricolourAccentStrip(height = 2.dp)
+
+            Column(
                 modifier = Modifier
-                    .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // Subtle Class / Board / Language status row above composer
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onOpenProfileSheet)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Class ${studentProfile.classLevel} • ${studentProfile.board.displayName} • ${studentProfile.language.shortBadge}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenProfileSheet)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Class ${studentProfile.classLevel} • ${studentProfile.board.displayName} • ${studentProfile.language.shortBadge}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(IndiaGreenBrand)
+                        )
+                        Text(
+                            text = "Gemini AI API",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                    }
                 }
 
-                Text(
-                    text = "Powered by Gemini AI",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                )
-            }
-
-            // Rounded ChatGPT-style pill input
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                ),
-                tonalElevation = 2.dp,
-                modifier = Modifier
-                    .widthIn(max = 680.dp)
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = pillInteraction,
-                        indication = null
-                    ) {
-                        focusRequester.requestFocus()
-                    }
-            ) {
-                Row(
+                // Rounded ChatGPT-style pill input with Tiranga accent border
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (text.isNotBlank()) {
+                            SaffronBrand.copy(alpha = 0.7f)
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                        }
+                    ),
+                    tonalElevation = 2.dp,
                     modifier = Modifier
+                        .widthIn(max = 680.dp)
                         .fillMaxWidth()
-                        .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.Bottom
+                        .clickable(
+                            interactionSource = pillInteraction,
+                            indication = null
+                        ) {
+                            focusRequester.requestFocus()
+                        }
                 ) {
-                    BasicTextField(
-                        value = text,
-                        onValueChange = onTextChange,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Send
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onSend = {
-                                if (!isGenerating) {
-                                    onSend()
-                                }
-                            }
-                        ),
-                        maxLines = 5,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
-                            .focusRequester(focusRequester)
-                            .testTag("chat_message_input"),
-                        decorationBox = { innerTextField ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (text.isEmpty()) {
-                                    Text(
-                                        text = if (studentProfile.language == StudyLanguage.HINDI) {
-                                            "कक्षा ${studentProfile.classLevel} का कोई भी प्रश्न हिन्दी या English में पूछें..."
-                                        } else {
-                                            "Ask Class ${studentProfile.classLevel} / UP Board question in Hindi or English..."
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        BasicTextField(
+                            value = text,
+                            onValueChange = onTextChange,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Send
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onSend = {
+                                    if (!isGenerating) {
+                                        onSend()
+                                    }
                                 }
-                                innerTextField()
+                            ),
+                            maxLines = 5,
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp)
+                                .focusRequester(focusRequester)
+                                .testTag("chat_message_input"),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (text.isEmpty()) {
+                                        Text(
+                                            text = if (studentProfile.language == StudyLanguage.HINDI) {
+                                                "कक्षा ${studentProfile.classLevel} का कोई भी प्रश्न हिन्दी या English में पूछें..."
+                                            } else {
+                                                "Ask Class ${studentProfile.classLevel} / UP Board question in Hindi or English..."
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        AnimatedVisibility(
+                            visible = isGenerating,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            FilledIconButton(
+                                onClick = onStop,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondary,
+                                    contentColor = MaterialTheme.colorScheme.onSecondary
+                                ),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("stop_generating_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Stop,
+                                    contentDescription = stringResource(R.string.cd_stop_generating)
+                                )
                             }
                         }
-                    )
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    AnimatedVisibility(
-                        visible = isGenerating,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        FilledIconButton(
-                            onClick = onStop,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("stop_generating_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Stop,
-                                contentDescription = stringResource(R.string.cd_stop_generating)
-                            )
-                        }
-                    }
-
-                    if (!isGenerating) {
-                        val hasText = text.isNotBlank()
-                        FilledIconButton(
-                            onClick = onSend,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = if (hasText) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                contentColor = if (hasText) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("send_message_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = stringResource(R.string.cd_send_message)
-                            )
+                        if (!isGenerating) {
+                            val hasText = text.isNotBlank()
+                            FilledIconButton(
+                                onClick = onSend,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = if (hasText) {
+                                        IndiaGreenBrand
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    contentColor = if (hasText) {
+                                        Color.White
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("send_message_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = stringResource(R.string.cd_send_message)
+                                )
+                            }
                         }
                     }
                 }

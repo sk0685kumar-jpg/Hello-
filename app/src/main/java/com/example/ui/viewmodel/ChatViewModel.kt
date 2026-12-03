@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiApiException
+import com.example.data.ai.AiMissingApiKeyException
 import com.example.data.ai.AiNetworkUnavailableException
 import com.example.data.local.ChatMessageEntity
 import com.example.data.local.ChatSessionEntity
@@ -268,8 +270,7 @@ class ChatViewModel(
                     profile = profile,
                     historyBeforePrompt = historyBeforePrompt,
                     prompt = prompt
-                ).collect { chunk ->
-                    val chunkText = chunk.text.orEmpty()
+                ).collect { chunkText ->
                     if (chunkText.isNotEmpty()) {
                         accumulated.append(chunkText)
                         _streamingState.value = StreamingUiState.Streaming(
@@ -309,7 +310,7 @@ class ChatViewModel(
             }
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Firebase AI streaming failed", e)
+            Log.e(TAG, "Gemini AI streaming failed", e)
             if (accumulated.isNotBlank()) {
                 withContext(NonCancellable) {
                     chatRepository.saveModelMessage(sessionId, accumulated.toString().trim())
@@ -352,15 +353,15 @@ class ChatViewModel(
     }
 
     private fun formatFriendlyError(e: Exception): String {
-        if (e is AiNetworkUnavailableException) {
-            return e.message ?: "No internet connection. Please check your network and tap Retry."
+        if (e is AiMissingApiKeyException || e is AiNetworkUnavailableException) {
+            return e.message ?: "Unable to connect to Gemini AI right now."
         }
         val raw = e.localizedMessage ?: e.message.orEmpty()
         return when {
-            raw.contains("403", ignoreCase = true) ||
-                raw.contains("App Check", ignoreCase = true) ||
-                raw.contains("attestation", ignoreCase = true) ->
-                "AI service verification failed (App Check / HTTP 403). Please relaunch the app from AI Studio or check Firebase AI Logic configuration. ($raw)"
+            (e is AiApiException && (e.statusCode == 400 || e.statusCode == 401 || e.statusCode == 403)) ||
+                raw.contains("API key", ignoreCase = true) ||
+                raw.contains("PERMISSION_DENIED", ignoreCase = true) ->
+                "Invalid or unauthorized Gemini API key. Please verify GEMINI_API_KEY in the Secrets panel in AI Studio. ($raw)"
 
             raw.contains("quota", ignoreCase = true) ||
                 raw.contains("429", ignoreCase = true) ->

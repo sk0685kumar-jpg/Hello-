@@ -4,127 +4,304 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import com.example.BuildConfig
 import com.example.data.local.ChatMessageEntity
 import com.example.data.model.AppIdentity
 import com.example.data.model.EducationBoard
 import com.example.data.model.StudentProfile
 import com.example.data.model.StudyLanguage
-import com.example.firebase.ensureFirebaseAppInitialized
-import com.google.firebase.Firebase
-import com.google.firebase.ai.FirebaseAI
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Content
-import com.google.firebase.ai.type.GenerateContentResponse
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "IaioAiRepository"
+private const val GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+private const val PLACEHOLDER_KEY = "YOUR_GEMINI_API_KEY"
 
 class AiNetworkUnavailableException(message: String) : Exception(message)
+class AiMissingApiKeyException(message: String) : Exception(message)
+class AiApiException(val statusCode: Int, message: String) : Exception(message)
 
 class IaioAiRepository(private val appContext: Context) {
 
-    private fun getFirebaseAi(): FirebaseAI {
-        val firebaseApp = ensureFirebaseAppInitialized(appContext)
-            ?: throw IllegalStateException(
-                "FirebaseApp could not be initialized for ${appContext.packageName}. Please check google-services.json configuration."
-            )
-        return Firebase.ai(app = firebaseApp)
-    }
-
-    private val defaultConfig by lazy {
-        generationConfig {
-            temperature = 0.65f
-            topP = 0.95f
-        }
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(65, TimeUnit.SECONDS)
+            .build()
     }
 
     fun streamChatReply(
         profile: StudentProfile,
         historyMessages: List<ChatMessageEntity>,
         userPrompt: String
-    ): Flow<GenerateContentResponse> = flow {
+    ): Flow<String> = flow {
+        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
+        if (apiKey.isEmpty() || apiKey == PLACEHOLDER_KEY) {
+            throw AiMissingApiKeyException(
+                "Gemini API key is not configured. Please add GEMINI_API_KEY in the Secrets panel in AI Studio and rebuild. / Gemini API कुंजी सेट नहीं है। कृपया AI Studio के Secrets पैनल में GEMINI_API_KEY जोड़ें।"
+            )
+        }
+
         if (!isNetworkAvailable()) {
             throw AiNetworkUnavailableException(
                 "No internet connection. Please enable Wi-Fi or mobile data and tap Retry. / इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया इंटरनेट चालू करें और पुनः प्रयास करें।"
             )
         }
 
-        val firebaseAi = getFirebaseAi()
+        val requestJson = buildGenerateContentPayload(
+            systemInstruction = buildEducationalSystemInstruction(profile),
+            historyMessages = historyMessages,
+            userPrompt = userPrompt
+        )
 
-        val systemPrompt = buildEducationalSystemInstruction(profile)
-        val history: List<Content> = historyMessages
-            .filter { !it.isError && it.content.isNotBlank() }
-            .takeLast(MAX_HISTORY_MESSAGES)
-            .map { msg ->
-                val role = if (msg.role == "model") "model" else "user"
-                content(role = role) { text(msg.content) }
-            }
-
+        var lastError: Exception? = null
         var emittedAnyText = false
-        var primaryError: Exception? = null
 
-        try {
-            val primaryModel = firebaseAi.generativeModel(
-                modelName = PRIMARY_MODEL_NAME,
-                generationConfig = defaultConfig,
-                systemInstruction = content { text(systemPrompt) }
-            )
-            val chat = primaryModel.startChat(history = history)
-            chat.sendMessageStream(userPrompt).collect { chunk ->
-                if (!chunk.text.isNullOrEmpty()) {
-                    emittedAnyText = true
-                }
-                emit(chunk)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Primary model $PRIMARY_MODEL_NAME failed", e)
-            primaryError = e
-        }
-
-        // Safe fallback if primary model failed before emitting text (and not an App Check 403 error)
-        if (!emittedAnyText) {
-            val isAppCheckFailure = primaryError?.message?.contains("403", ignoreCase = true) == true ||
-                primaryError?.message?.contains("App Check", ignoreCase = true) == true
-
-            if (isAppCheckFailure && primaryError != null) {
-                throw primaryError
-            }
-
+        for (modelName in MODEL_PRIORITY_LIST) {
+            currentCoroutineContext().ensureActive()
             try {
-                Log.w(TAG, "Falling back to $FALLBACK_MODEL_NAME")
-                val fallbackModel = firebaseAi.generativeModel(
-                    modelName = FALLBACK_MODEL_NAME,
-                    generationConfig = defaultConfig,
-                    systemInstruction = content { text(systemPrompt) }
-                )
-                val fallbackChat = fallbackModel.startChat(history = history)
-                var fallbackEmitted = false
-                fallbackChat.sendMessageStream(userPrompt).collect { chunk ->
-                    if (!chunk.text.isNullOrEmpty()) {
-                        fallbackEmitted = true
+                var modelEmitted = false
+                streamFromGeminiRest(
+                    apiKey = apiKey,
+                    modelName = modelName,
+                    payload = requestJson
+                ) { chunkText ->
+                    if (chunkText.isNotEmpty()) {
+                        modelEmitted = true
+                        emittedAnyText = true
+                        emit(chunkText)
                     }
-                    emit(chunk)
                 }
-                if (!fallbackEmitted) {
-                    val unaryResponse = fallbackChat.sendMessage(userPrompt)
-                    if (!unaryResponse.text.isNullOrBlank()) {
-                        emit(unaryResponse)
-                    } else if (primaryError != null) {
-                        throw primaryError
-                    }
+
+                if (modelEmitted) {
+                    return@flow
+                }
+
+                // If SSE stream ended cleanly with zero text chunks, attempt unary fallback on same model
+                val unaryText = callUnaryGeminiRest(
+                    apiKey = apiKey,
+                    modelName = modelName,
+                    payload = requestJson
+                )
+                if (unaryText.isNotBlank()) {
+                    emittedAnyText = true
+                    emit(unaryText)
+                    return@flow
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (fallbackEx: Exception) {
-                Log.e(TAG, "Fallback model $FALLBACK_MODEL_NAME also failed", fallbackEx)
-                throw primaryError ?: fallbackEx
+            } catch (e: AiApiException) {
+                Log.e(TAG, "Gemini REST API error for $modelName (${e.statusCode}): ${e.message}")
+                lastError = e
+                // Invalid key or forbidden should fail immediately instead of retrying models
+                val isKeyError = e.statusCode == 401 ||
+                    e.statusCode == 403 ||
+                    (e.statusCode == 400 && (
+                        e.message.orEmpty().contains("API key", ignoreCase = true) ||
+                            e.message.orEmpty().contains("API_KEY_INVALID", ignoreCase = true)
+                        ))
+                if (isKeyError) {
+                    throw e
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Model $modelName failed", e)
+                lastError = e
             }
+        }
+
+        if (!emittedAnyText) {
+            throw lastError ?: IOException("Unable to receive a response from Gemini AI.")
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun streamFromGeminiRest(
+        apiKey: String,
+        modelName: String,
+        payload: String,
+        onChunk: suspend (String) -> Unit
+    ) {
+        val url = "$GEMINI_API_BASE/$modelName:streamGenerateContent?alt=sse"
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("Content-Type", "application/json")
+            .addHeader("x-goog-api-key", apiKey)
+            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errorBody = response.body?.string().orEmpty()
+                    throw AiApiException(
+                        statusCode = response.code,
+                        message = extractApiErrorMessage(errorBody, response.code)
+                    )
+                }
+
+                val source = response.body?.source() ?: return
+                val dataBuffer = StringBuilder()
+
+                while (!source.exhausted()) {
+                    currentCoroutineContext().ensureActive()
+                    val line = source.readUtf8Line() ?: break
+                    when {
+                        line.startsWith("data:") -> {
+                            val dataPart = line.removePrefix("data:").trim()
+                            if (dataPart.isNotEmpty() && dataPart != "[DONE]") {
+                                if (dataBuffer.isNotEmpty()) dataBuffer.append('\n')
+                                dataBuffer.append(dataPart)
+                            }
+                        }
+                        line.isBlank() -> {
+                            if (dataBuffer.isNotEmpty()) {
+                                val chunkText = extractCandidateText(dataBuffer.toString())
+                                dataBuffer.clear()
+                                if (chunkText.isNotEmpty()) {
+                                    onChunk(chunkText)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (dataBuffer.isNotEmpty()) {
+                    val chunkText = extractCandidateText(dataBuffer.toString())
+                    if (chunkText.isNotEmpty()) {
+                        onChunk(chunkText)
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            call.cancel()
+            throw e
+        }
+    }
+
+    private fun callUnaryGeminiRest(
+        apiKey: String,
+        modelName: String,
+        payload: String
+    ): String {
+        val url = "$GEMINI_API_BASE/$modelName:generateContent"
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("Content-Type", "application/json")
+            .addHeader("x-goog-api-key", apiKey)
+            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            val rawBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw AiApiException(
+                    statusCode = response.code,
+                    message = extractApiErrorMessage(rawBody, response.code)
+                )
+            }
+            return extractCandidateText(rawBody)
+        }
+    }
+
+    private fun buildGenerateContentPayload(
+        systemInstruction: String,
+        historyMessages: List<ChatMessageEntity>,
+        userPrompt: String
+    ): String {
+        val contentsArray = JSONArray()
+
+        historyMessages
+            .filter { !it.isError && it.content.isNotBlank() }
+            .takeLast(MAX_HISTORY_MESSAGES)
+            .forEach { msg ->
+                val role = if (msg.role == "model") "model" else "user"
+                contentsArray.put(
+                    JSONObject().apply {
+                        put("role", role)
+                        put(
+                            "parts",
+                            JSONArray().put(JSONObject().put("text", msg.content))
+                        )
+                    }
+                )
+            }
+
+        contentsArray.put(
+            JSONObject().apply {
+                put("role", "user")
+                put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", userPrompt))
+                )
+            }
+        )
+
+        val root = JSONObject().apply {
+            put(
+                "systemInstruction",
+                JSONObject().put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", systemInstruction))
+                )
+            )
+            put("contents", contentsArray)
+            put(
+                "generationConfig",
+                JSONObject().apply {
+                    put("temperature", 0.65)
+                    put("topP", 0.95)
+                }
+            )
+        }
+
+        return root.toString()
+    }
+
+    private fun extractCandidateText(jsonString: String): String {
+        return try {
+            val root = JSONObject(jsonString)
+            val candidates = root.optJSONArray("candidates") ?: return ""
+            if (candidates.length() == 0) return ""
+            val content = candidates.optJSONObject(0)?.optJSONObject("content") ?: return ""
+            val parts = content.optJSONArray("parts") ?: return ""
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) {
+                val partText = parts.optJSONObject(i)?.optString("text").orEmpty()
+                if (partText.isNotEmpty()) {
+                    sb.append(partText)
+                }
+            }
+            sb.toString()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun extractApiErrorMessage(rawBody: String, statusCode: Int): String {
+        val parsed = try {
+            JSONObject(rawBody).optJSONObject("error")?.optString("message")
+        } catch (_: Exception) {
+            null
+        }
+        return if (!parsed.isNullOrBlank()) {
+            "HTTP $statusCode: $parsed"
+        } else {
+            "Gemini API request failed with HTTP $statusCode."
         }
     }
 
@@ -185,8 +362,13 @@ class IaioAiRepository(private val appContext: Context) {
     }
 
     companion object {
-        private const val PRIMARY_MODEL_NAME = "gemini-3.8-flash"
-        private const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val MODEL_PRIORITY_LIST = listOf(
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+        )
         private const val MAX_HISTORY_MESSAGES = 24
     }
 }

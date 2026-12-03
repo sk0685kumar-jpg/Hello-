@@ -1,10 +1,13 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ChatSessionEntity
 import com.example.data.model.EducationBoard
+import com.example.ui.theme.IndiaGreenBrand
+import com.example.ui.theme.SaffronBrand
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,6 +75,7 @@ fun ChatDrawerContent(
         if (q.isEmpty()) sessions
         else sessions.filter { it.title.contains(q, ignoreCase = true) }
     }
+    val isDark = isSystemInDarkTheme()
 
     ModalDrawerSheet(
         modifier = Modifier.widthIn(max = 320.dp),
@@ -81,10 +87,11 @@ fun ChatDrawerContent(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Brand header
+            // Tiranga Brand Header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(tirangaHeaderBrush(isDark))
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -92,7 +99,7 @@ fun ChatDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    IaioChakraAvatar(size = 40.dp)
+                    IaioChakraAvatar(size = 46.dp)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "IAIO",
@@ -103,13 +110,15 @@ fun ChatDrawerContent(
                         )
                         Text(
                             text = "Indian AI Organisation",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
 
-                TricolourAccentStrip(height = 3.dp)
+                TricolourAccentStrip(height = 3.5.dp)
 
                 // Prominent New Chat button
                 Button(
@@ -167,7 +176,7 @@ fun ChatDrawerContent(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = SaffronBrand,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                     ),
                     textStyle = MaterialTheme.typography.bodyMedium,
@@ -221,7 +230,7 @@ fun ChatDrawerContent(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(
                         items = filteredSessions,
@@ -238,7 +247,7 @@ fun ChatDrawerContent(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            TricolourAccentStrip(height = 2.5.dp)
 
             // Footer
             Column(
@@ -279,10 +288,13 @@ private fun DrawerSessionItem(
 
     Surface(
         color = if (isActive) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
             MaterialTheme.colorScheme.surface
         },
+        border = if (isActive) {
+            BorderStroke(1.dp, IndiaGreenBrand.copy(alpha = 0.35f))
+        } else null,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -293,11 +305,24 @@ private fun DrawerSessionItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                .height(IntrinsicSize.Min)
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isActive) {
+                TirangaVerticalAccent(
+                    width = 3.5.dp,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(vertical = 2.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = if (isActive) 0.dp else 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
